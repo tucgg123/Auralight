@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { X } from "lucide-react";
+import { useActionState, useRef, useState } from "react";
+import { Sparkles, X } from "lucide-react";
 import { guardarPieza } from "@/app/admin/acciones";
+import { sugerirConIa, type SugerenciaIa } from "@/app/admin/acciones-ia";
 import clsx from "clsx";
 import { fotoCloudinary } from "@/lib/formas";
 import { publicos } from "@/lib/publico";
 import { SubidorFotos } from "./SubidorFotos";
-import { Aviso, BotonEnviar, Campo, claseCampo } from "./ui";
+import { Aviso, BotonEnviar, Campo, Girando, claseCampo } from "./ui";
 
 interface Valores {
   id?: string;
@@ -33,18 +34,60 @@ const materialesSugeridos = [
 export function FormularioPieza({
   categorias,
   valores = {},
+  ia = false,
 }: {
   categorias: { slug: string; nombre: string }[];
   valores?: Valores;
+  /** Si la API tiene Gemini configurado: al subir la primera foto se piden sugerencias. */
+  ia?: boolean;
 }) {
   const [estado, accion, cargando] = useActionState(guardarPieza, {});
   const [fotos, setFotos] = useState<{ publicId: string; url: string }[]>([]);
+  const formulario = useRef<HTMLFormElement>(null);
+  const [pensando, setPensando] = useState(false);
+  /** Para pedir la sugerencia automática una sola vez, aunque se suban varias fotos a la vez. */
+  const sugeridaSola = useRef(false);
+  const [avisoIa, setAvisoIa] = useState<{ error?: string; ok?: string }>();
   const nueva = !valores.id;
+
+  /**
+   * Llena el formulario con lo que propone la IA. Los campos son no controlados, así que se
+   * escriben directo. Con `soloVacios`, no pisa lo que el administrador ya escribió.
+   */
+  function aplicar(s: SugerenciaIa, soloVacios: boolean) {
+    const f = formulario.current;
+    if (!f) return;
+    const poner = (nombre: string, valor: string | null) => {
+      const campo = f.elements.namedItem(nombre) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+      if (campo && valor && (!soloVacios || !campo.value)) campo.value = valor;
+    };
+    poner("nombre", s.nombre);
+    poner("material", s.material);
+    poner("descripcion", s.descripcion);
+    poner("categoria", s.categoria);
+    const radio = f.querySelector<HTMLInputElement>(`input[name="publico"][value="${s.publico}"]`);
+    if (radio && (!soloVacios || f.querySelector<HTMLInputElement>('input[name="publico"]:checked')?.value === "UNISEX")) {
+      radio.checked = true;
+    }
+  }
+
+  async function sugerir(publicId: string, soloVacios: boolean) {
+    setPensando(true);
+    setAvisoIa(undefined);
+    const r = await sugerirConIa(publicId);
+    setPensando(false);
+    if ("error" in r) {
+      setAvisoIa({ error: r.error });
+      return;
+    }
+    aplicar(r, soloVacios);
+    setAvisoIa({ ok: "Listo: la IA llenó los datos. Revísalos y ajusta lo que quieras antes de publicar." });
+  }
   // Si hubo un error, se vuelve a llenar con lo que se envió.
   const v = { ...valores, ...estado.valores, precio: estado.valores?.precio ?? valores.precio?.toLocaleString("es-CO") };
 
   return (
-    <form action={accion} className="space-y-5">
+    <form ref={formulario} action={accion} className="space-y-5">
       {valores.id && <input type="hidden" name="id" value={valores.id} />}
 
       {nueva && (
@@ -74,8 +117,31 @@ export function FormularioPieza({
           <SubidorFotos
             grande={fotos.length === 0}
             actuales={fotos.length}
-            onSubida={(f) => setFotos((l) => [...l, f])}
+            onSubida={(f) => {
+              setFotos((l) => [...l, f]);
+              // Con la primera foto se pide la sugerencia sola, sin pisar lo ya escrito.
+              if (ia && !sugeridaSola.current) {
+                sugeridaSola.current = true;
+                void sugerir(f.publicId, true);
+              }
+            }}
           />
+          {ia && fotos.length > 0 && (
+            <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                disabled={pensando}
+                onClick={() => sugerir(fotos[0].publicId, false)}
+                className="inline-flex items-center gap-2 rounded-full border border-oro/40 px-4 py-2 text-sm text-oro transition hover:border-oro hover:bg-oro/10 disabled:opacity-60"
+              >
+                {pensando ? <Girando /> : <Sparkles size={16} aria-hidden="true" />}
+                {pensando ? "La IA está mirando la foto…" : "Sugerir otra vez con IA"}
+              </button>
+              <div aria-live="polite">
+                <Aviso estado={avisoIa} />
+              </div>
+            </div>
+          )}
         </div>
       )}
 

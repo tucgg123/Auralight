@@ -9,6 +9,8 @@ export interface Entorno {
   jwtRefreshSecret: string;
   webOrigins: string[];
   cloudinary: { cloudName: string; apiKey: string; apiSecret: string; folder: string } | null;
+  /** Gemini es opcional: sin la key, el botón de sugerencias del panel avisa que no está activo. */
+  gemini: { apiKey: string; modelo: string } | null;
 }
 
 export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
@@ -41,6 +43,9 @@ export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
       .map((o) => o.trim())
       .filter(Boolean),
     cloudinary,
+    gemini: env.GEMINI_API_KEY
+      ? { apiKey: env.GEMINI_API_KEY, modelo: env.GEMINI_MODEL || "gemini-flash-latest" }
+      : null,
   };
 }
 

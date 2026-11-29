@@ -35,3 +35,5 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: auralight
+      - key: GEMINI_API_KEY
+        sync: false

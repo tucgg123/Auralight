@@ -3,6 +3,7 @@ import { TarjetaPieza } from "@/components/TarjetaPieza";
 import { piezasVendidas } from "@/lib/datos";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/vendidas" },
   title: "Piezas vendidas",
   description: "Piezas de Auralight que ya encontraron dueño. Cuando se vende, no vuelve.",
 };

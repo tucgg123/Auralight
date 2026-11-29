@@ -13,6 +13,9 @@ export const metadata: Metadata = {
     template: `%s · ${sitio.nombre}`,
   },
   description: sitio.descripcion,
+  applicationName: sitio.nombre,
+  keywords: ["bisutería", "joyería", "anillos", "manillas", "collares", "aretes", "piezas únicas", "Colombia"],
+  twitter: { card: "summary_large_image" },
   openGraph: {
     type: "website",
     locale: "es_CO",

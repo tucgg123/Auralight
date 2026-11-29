@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Clock, Gem, Truck } from "lucide-react";
 import { BotonWhatsApp } from "@/components/BotonWhatsApp";
+import { DatosPieza } from "@/components/DatosEstructurados";
 import { GaleriaPieza } from "@/components/GaleriaPieza";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
@@ -23,11 +24,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pieza = await piezaPorCodigo(codigo);
   if (!pieza) return { title: "Pieza no encontrada" };
   const titulo = `${pieza.nombre} · ${formatearPrecio(pieza.precio)}`;
+  const vendida = pieza.estado === "VENDIDA";
+  const resumen =
+    pieza.descripcion ||
+    `${pieza.categoria.singular[0].toUpperCase()}${pieza.categoria.singular.slice(1)} de ${pieza.material.toLowerCase()}.`;
+  const descripcion = `${resumen} Pieza única #${pieza.codigo}${vendida ? " (ya vendida)" : ""}.`;
   return {
     title: pieza.nombre,
-    description: `${pieza.descripcion} Pieza única #${pieza.codigo}.`,
-    openGraph: { title: titulo, description: pieza.descripcion, url: `/pieza/${pieza.codigo}` },
-    twitter: { card: "summary_large_image", title: titulo, description: pieza.descripcion },
+    description: descripcion,
+    alternates: { canonical: `/pieza/${pieza.codigo}` },
+    openGraph: { title: titulo, description: descripcion, url: `/pieza/${pieza.codigo}`, type: "website" },
+    twitter: { card: "summary_large_image", title: titulo, description: descripcion },
   };
 }
 
@@ -41,6 +48,7 @@ export default async function DetallePieza({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-6">
+      <DatosPieza pieza={pieza} />
       <Link
         href={pieza.estado === "VENDIDA" ? "/vendidas" : "/catalogo"}
         className="inline-flex items-center gap-1 text-sm text-humo hover:text-oro"

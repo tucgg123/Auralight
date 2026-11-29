@@ -4,7 +4,9 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { EntornoModule } from "./config/config.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { CategoriasModule } from "./modules/categorias/categorias.module";
+import { EstadisticasModule } from "./modules/estadisticas/estadisticas.module";
 import { FeriasModule } from "./modules/ferias/ferias.module";
+import { IaModule } from "./modules/ia/ia.module";
 import { ImagenesModule } from "./modules/imagenes/imagenes.module";
 import { ProductosModule } from "./modules/productos/productos.module";
 import { SaludController } from "./modules/salud/salud.controller";
@@ -23,6 +25,8 @@ import { PrismaModule } from "./prisma/prisma.module";
     ImagenesModule,
     VentasModule,
     FeriasModule,
+    IaModule,
+    EstadisticasModule,
   ],
   controllers: [SaludController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

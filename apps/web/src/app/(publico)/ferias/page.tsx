@@ -6,6 +6,7 @@ import { formatearFecha } from "@/lib/formato";
 import type { Feria } from "@/lib/tipos";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/ferias" },
   title: "Ferias",
   description: "Encuentra a Auralight en persona: próximas ferias de emprendimiento.",
 };
