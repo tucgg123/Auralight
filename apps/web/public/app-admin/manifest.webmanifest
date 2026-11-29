@@ -1,0 +1,23 @@
+{
+  "id": "/admin",
+  "name": "Auralight · Panel",
+  "short_name": "Auralight",
+  "description": "Panel de administración de Auralight: piezas, reservas, ventas y estadísticas.",
+  "lang": "es-CO",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08080a",
+  "theme_color": "#08080a",
+  "icons": [
+    { "src": "/app-admin/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-admin/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-admin/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nueva pieza", "url": "/admin/piezas/nueva", "icons": [{ "src": "/app-admin/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Reservas", "url": "/admin/reservas", "icons": [{ "src": "/app-admin/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Ventas", "url": "/admin/ventas", "icons": [{ "src": "/app-admin/icono-192.png", "sizes": "192x192" }] }
+  ]
+}
