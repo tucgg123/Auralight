@@ -4,9 +4,12 @@ import clsx from "clsx";
 import { Plus, Search } from "lucide-react";
 import { FotoPieza } from "@/components/FotoPieza";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
+import { FiltrosPanel } from "@/components/admin/FiltrosPanel";
 import { claseCampo } from "@/lib/admin/estilos";
 import { apiAdmin, type EstadoPieza, type PiezaAdmin } from "@/lib/admin/api";
-import { acentoDeCodigo } from "@/lib/formas";
+import { categorias } from "@/lib/datos";
+import { acentoDeCodigo, familiaMaterial, familiasMaterial } from "@/lib/formas";
+import { paraPublico } from "@/lib/publico";
 import { formatearPrecio } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Piezas" };
@@ -19,16 +22,32 @@ const filtros: { valor: EstadoPieza | ""; texto: string }[] = [
   { valor: "OCULTA", texto: "Ocultas" },
 ];
 
-type Props = { searchParams: Promise<{ q?: string; estado?: string }> };
+type Props = {
+  searchParams: Promise<{ q?: string; estado?: string; categoria?: string; material?: string; para?: string; orden?: string }>;
+};
 
 export default async function Piezas({ searchParams }: Props) {
-  const { q = "", estado = "" } = await searchParams;
-  const todas = await apiAdmin<PiezaAdmin[]>(`/admin/productos${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const sp = await searchParams;
+  const { q = "", estado = "" } = sp;
+  const [recibidas, cats] = await Promise.all([
+    apiAdmin<PiezaAdmin[]>(`/admin/productos${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    categorias(),
+  ]);
+
+  // Mismos filtros que el catálogo. Los conteos de cada estado ya los tienen en cuenta.
+  let todas = recibidas;
+  if (sp.categoria) todas = todas.filter((p) => p.categoria.slug === sp.categoria);
+  if (sp.material) todas = todas.filter((p) => familiaMaterial(p.material) === sp.material);
+  if (sp.para) todas = todas.filter((p) => paraPublico({ publico: p.publico ?? "UNISEX" }, sp.para));
+  if (sp.orden === "precio-asc") todas = [...todas].sort((a, b) => a.precio - b.precio);
+  if (sp.orden === "precio-desc") todas = [...todas].sort((a, b) => b.precio - a.precio);
+  if (sp.orden === "codigo") todas = [...todas].sort((a, b) => a.codigo.localeCompare(b.codigo, "es", { numeric: true }));
+
   const lista = estado ? todas.filter((p) => p.estado === estado) : todas;
   const cuenta = (e: string) => (e ? todas.filter((p) => p.estado === e).length : todas.length);
   const enlace = (e: string) => {
     const p = new URLSearchParams();
-    if (q) p.set("q", q);
+    for (const k of ["q", "categoria", "material", "para", "orden"] as const) if (sp[k]) p.set(k, sp[k]!);
     if (e) p.set("estado", e);
     const s = p.toString();
     return s ? `/admin/piezas?${s}` : "/admin/piezas";
@@ -47,7 +66,9 @@ export default async function Piezas({ searchParams }: Props) {
       </div>
 
       <form className="relative mt-4" role="search">
-        {estado && <input type="hidden" name="estado" value={estado} />}
+        {(["estado", "categoria", "material", "para", "orden"] as const).map(
+          (k) => sp[k] && <input key={k} type="hidden" name={k} value={sp[k]} />,
+        )}
         <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-humo" />
         <input
           name="q"
@@ -57,6 +78,8 @@ export default async function Piezas({ searchParams }: Props) {
           type="search"
         />
       </form>
+
+      <FiltrosPanel categorias={cats} materiales={familiasMaterial} />
 
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
         {filtros.map((f) => (
@@ -75,7 +98,7 @@ export default async function Piezas({ searchParams }: Props) {
 
       {lista.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-borde p-10 text-center">
-          <p className="text-marfil">{todas.length === 0 && !q ? "Todavía no hay piezas." : "No hay piezas con ese filtro."}</p>
+          <p className="text-marfil">{recibidas.length === 0 && !q ? "Todavía no hay piezas." : "No hay piezas con esos filtros."}</p>
           <Link href="/admin/piezas/nueva" className="mt-2 inline-block text-sm text-oro hover:underline">
             Subir una pieza
           </Link>
