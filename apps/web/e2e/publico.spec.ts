@@ -18,12 +18,15 @@ test.describe("sitio público", () => {
     await page.getByText("Anillo Serpiente Esmeralda").click();
     await expect(page).toHaveURL(/\/pieza\/A-041$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Anillo Serpiente Esmeralda");
+    await expect(page.getByRole("link", { name: "Lo quiero" }).or(page.getByRole("button", { name: "Lo quiero" }))).toBeVisible();
   });
 
   test("las piezas vendidas no se pueden pedir", async ({ page }) => {
     await page.goto("/pieza/C-017");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Collar Sol");
+    // «Lo quiero» puede ser enlace (WhatsApp directo) o botón (reserva): no debe existir de ninguna forma.
     await expect(page.getByRole("link", { name: "Lo quiero" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Lo quiero" })).toHaveCount(0);
   });
 
   test("una pieza que no existe responde 404", async ({ page }) => {
