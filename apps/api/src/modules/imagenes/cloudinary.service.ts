@@ -14,9 +14,11 @@ export class CloudinaryService {
     return this.entorno.cloudinary !== null;
   }
 
-  url(publicId: string) {
+  /** URL pública de la foto; `transformacion` (ej. "w_768,c_limit") pide a Cloudinary una versión reducida. */
+  url(publicId: string, transformacion?: string) {
     const cloud = this.entorno.cloudinary?.cloudName;
-    return cloud ? `https://res.cloudinary.com/${cloud}/image/upload/${publicId}` : null;
+    if (!cloud) return null;
+    return `https://res.cloudinary.com/${cloud}/image/upload/${transformacion ? `${transformacion}/` : ""}${publicId}`;
   }
 
   firmarSubida(ahora = Math.floor(Date.now() / 1000)) {

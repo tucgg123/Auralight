@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Gem, MapPin, MessageCircle, Sparkles } from "lucide-react";
@@ -10,6 +11,8 @@ import { formaDeCategoria } from "@/lib/formas";
 import { formatearFecha } from "@/lib/formato";
 
 export const revalidate = 60;
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const pasos = [
   { icono: Gem, titulo: "Elige tu pieza", texto: "Cada pieza existe una sola vez. Mira el catálogo y encuentra la tuya." },

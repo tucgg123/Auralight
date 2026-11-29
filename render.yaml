@@ -35,6 +35,8 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: auralight
+      - key: GEMINI_API_KEY
+        sync: false
       # Reservas de «Lo quiero» (Fase 2)
       - key: RESERVA_MINUTOS
         value: "30"

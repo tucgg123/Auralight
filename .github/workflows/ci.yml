@@ -51,3 +51,38 @@ jobs:
       - run: pnpm --filter api test
       - run: pnpm --filter api test:e2e
       - run: pnpm --filter api build
+
+  # Pruebas de punta a punta con Playwright: API + web + navegador real, contra una base de pruebas.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: auralight
+          POSTGRES_PASSWORD: auralight
+          POSTGRES_DB: auralight_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U auralight"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://auralight:auralight@localhost:5432/auralight_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api build
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reporte-playwright
+          path: apps/web/playwright-report
+          retention-days: 7

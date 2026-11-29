@@ -87,6 +87,10 @@ pnpm dev                                     # Web en http://localhost:3000, pan
 ```bash
 pnpm --filter api test        # unitarias
 pnpm --filter api test:e2e    # integración (usa la base auralight_test y la borra)
+
+# Punta a punta con Playwright: levanta la API y la web y las recorre con un navegador.
+# Usa la base auralight_e2e (o E2E_DATABASE_URL) y la borra en cada corrida.
+pnpm --filter api build && pnpm --filter web e2e
 pnpm lint && pnpm typecheck
 ```
 
@@ -101,6 +105,8 @@ pnpm lint && pnpm typecheck
 | `WEB_ORIGIN` | Dominio del sitio, para CORS |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NOMBRE` | Administrador que crea el seed |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Fotos. Sin ellas, las piezas se muestran con ilustración |
+| `GEMINI_API_KEY` | Opcional. Activa las sugerencias con IA al subir una pieza ([se saca gratis aquí](https://aistudio.google.com/apikey)) |
+| `GEMINI_MODEL` | Opcional. Modelo de Gemini; por defecto `gemini-flash-latest` |
 
 **Web** (`apps/web/.env.local`)
 
@@ -123,6 +129,3 @@ pnpm lint && pnpm typecheck
 ## Próximos pasos (Fase 2)
 
 - Reservas temporales de 30 minutos al tocar «Lo quiero».
-- Sugerencias de nombre, categoría y descripción con Google Gemini al subir la foto.
-- Estadísticas: ventas por mes, categoría, canal y feria.
-- Pruebas E2E con Playwright.

@@ -7,6 +7,7 @@ import { familiaMaterial, familiasMaterial } from "@/lib/formas";
 import { paraPublico } from "@/lib/publico";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/catalogo" },
   title: "Catálogo",
   description: "Todas las piezas únicas disponibles de Auralight: anillos, manillas, collares, cadenas y aretes.",
 };

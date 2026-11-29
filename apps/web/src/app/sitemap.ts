@@ -1,0 +1,35 @@
+import type { MetadataRoute } from "next";
+import { sitio } from "@/lib/config";
+import { piezasPublicas, piezasVendidas } from "@/lib/datos";
+
+export const revalidate = 3600;
+
+/** sitemap.xml: páginas fijas + cada pieza (las vendidas también, porque siguen en la galería). */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const url = (ruta: string) => `${sitio.url}${ruta}`;
+  const [publicas, vendidas] = await Promise.all([
+    piezasPublicas().catch(() => []),
+    piezasVendidas().catch(() => []),
+  ]);
+  const ultima = publicas[0]?.creadaEn ? new Date(publicas[0].creadaEn) : new Date();
+
+  return [
+    { url: url("/"), lastModified: ultima, changeFrequency: "daily", priority: 1 },
+    { url: url("/catalogo"), lastModified: ultima, changeFrequency: "daily", priority: 0.9 },
+    { url: url("/vendidas"), changeFrequency: "weekly", priority: 0.5 },
+    { url: url("/ferias"), changeFrequency: "weekly", priority: 0.6 },
+    ...publicas.map((p) => ({
+      url: url(`/pieza/${p.codigo}`),
+      lastModified: new Date(p.creadaEn),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+      images: p.imagenes.slice(0, 1),
+    })),
+    ...vendidas.map((p) => ({
+      url: url(`/pieza/${p.codigo}`),
+      lastModified: new Date(p.vendidaEn ?? p.creadaEn),
+      changeFrequency: "yearly" as const,
+      priority: 0.3,
+    })),
+  ];
+}
