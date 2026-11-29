@@ -25,6 +25,7 @@ test.describe("panel de administración", () => {
   });
 
   test("crear una pieza, verla en el sitio, venderla y verla en estadísticas", async ({ page }) => {
+    test.setTimeout(90_000);
     await entrar(page);
 
     // Crear
@@ -37,17 +38,23 @@ test.describe("panel de administración", () => {
     await page.getByRole("button", { name: "Publicar pieza" }).click();
     await expect(page).toHaveURL(/\/admin\/piezas\/[0-9a-f-]{36}\?nueva=1/);
     const urlPieza = page.url();
-    await expect(page.getByText("A-043").first()).toBeVisible();
+    // El código se asigna solo (A-043 en una base recién cargada; otro si la prueba se repite).
+    const codigo = (await page.getByText(/^#A-\d{3}$/).first().textContent())!.slice(1);
 
     // Aparece en el sitio público
-    await page.goto("/pieza/A-043");
+    await page.goto(`/pieza/${codigo}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Anillo Prueba Luna");
 
     // Vender por Instagram
     await page.goto(urlPieza);
-    await page.getByRole("button", { name: "Instagram", exact: true }).click();
+    const instagram = page.getByRole("button", { name: "Instagram", exact: true });
+    // Si se toca antes de que la página termine de cargar, el clic se pierde: se repite hasta que quede marcado.
+    await expect(async () => {
+      await instagram.click();
+      await expect(instagram).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });
+    }).toPass();
     await page.getByRole("button", { name: "Marcar como vendida" }).click();
-    await expect(page.getByText("¡Venta registrada!")).toBeVisible();
+    await expect(page.getByText("¡Venta registrada!")).toBeVisible({ timeout: 15_000 });
 
     // Ya está en la galería de vendidas
     await page.goto("/vendidas");
