@@ -3,19 +3,14 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import clsx from "clsx";
+import { publicos } from "@/lib/publico";
 
 export interface ValoresFiltro {
   categoria?: string;
   material?: string;
-  precio?: string;
+  para?: string;
   orden?: string;
 }
-
-export const rangosPrecio = [
-  { valor: "0-20000", texto: "Hasta $20.000" },
-  { valor: "20000-30000", texto: "$20.000 – $30.000" },
-  { valor: "30000-999999999", texto: "Más de $30.000" },
-];
 
 export function Filtros({
   valores,
@@ -81,16 +76,16 @@ export function Filtros({
           </select>
         </label>
         <label className="text-xs text-humo">
-          Precio
+          Para
           <select
             className={clsx(select, "mt-1")}
-            value={valores.precio ?? ""}
-            onChange={(e) => cambiar("precio", e.target.value)}
+            value={valores.para ?? ""}
+            onChange={(e) => cambiar("para", e.target.value)}
           >
             <option value="">Todos</option>
-            {rangosPrecio.map((r) => (
-              <option key={r.valor} value={r.valor}>
-                {r.texto}
+            {publicos.map((p) => (
+              <option key={p.valor} value={p.valor}>
+                {p.texto}
               </option>
             ))}
           </select>

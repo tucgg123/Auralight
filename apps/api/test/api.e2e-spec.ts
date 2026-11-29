@@ -238,4 +238,31 @@ describe("API de Auralight (integración)", () => {
       await http().get("/admin/categorias").expect(401);
     });
   });
+
+  describe("público dirigido", () => {
+    beforeAll(async () => {
+      token = (await http().post("/auth/login").send(ADMIN).expect(200)).body.accessToken;
+    });
+
+    it("guarda el público y filtra incluyendo las unisex", async () => {
+      const crear = (nombre: string, publico?: string) =>
+        http()
+          .post("/admin/productos")
+          .set(auth())
+          .send({ nombre, categoria: "collares", material: "Acero", precio: 5000, publico })
+          .expect(201);
+      const ella = await crear("Collar Ella", "MUJER");
+      const el = await crear("Collar Él", "HOMBRE");
+      const todos = await crear("Collar Todos");
+      expect(ella.body.publico).toBe("MUJER");
+      expect(todos.body.publico).toBe("UNISEX");
+
+      const mujer = (await http().get("/productos?publico=MUJER").expect(200)).body.map((p: { codigo: string }) => p.codigo);
+      expect(mujer).toEqual(expect.arrayContaining([ella.body.codigo, todos.body.codigo]));
+      expect(mujer).not.toContain(el.body.codigo);
+
+      await http().patch(`/admin/productos/${todos.body.id}`).set(auth()).send({ publico: "HOMBRE" }).expect(200);
+      await http().patch(`/admin/productos/${todos.body.id}`).set(auth()).send({ publico: "NIÑOS" }).expect(400);
+    });
+  });
 });

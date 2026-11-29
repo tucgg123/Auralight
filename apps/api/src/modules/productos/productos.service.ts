@@ -51,6 +51,7 @@ export class ProductosService {
       precio: dto.precio,
       descripcion: dto.descripcion ?? "",
       categoriaId: cat.id,
+      publico: dto.publico,
     });
     return this.aAdmin(p);
   }
@@ -70,6 +71,7 @@ export class ProductosService {
       precio: dto.precio,
       descripcion: dto.descripcion,
       categoriaId,
+      publico: dto.publico,
     });
     return this.aAdmin(p);
   }
@@ -109,6 +111,7 @@ export class ProductosService {
       material: p.material,
       precio: p.precio,
       estado: p.estado,
+      publico: p.publico,
       categoria: p.categoria,
       imagenes: this.imagenes(p),
       creadoEn: p.creadoEn,

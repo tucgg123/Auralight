@@ -88,6 +88,7 @@ export async function guardarPieza(_: EstadoFormulario, f: FormData): Promise<Es
     material: texto(f, "material"),
     precio: Number(texto(f, "precio").replace(/\D/g, "")),
     descripcion: texto(f, "descripcion"),
+    publico: texto(f, "publico") || undefined,
   };
 
   let pieza: PiezaAdmin;

@@ -82,8 +82,8 @@ export default async function EditarPieza({ params, searchParams }: Props) {
       </Seccion>
 
       <Seccion titulo="Datos">
+        {/* Sin key: si el formulario se vuelve a montar al guardar, se pierde el aviso «Cambios guardados». */}
         <FormularioPieza
-          key={pieza.actualizadoEn}
           categorias={cats}
           valores={{
             id: pieza.id,
@@ -92,6 +92,7 @@ export default async function EditarPieza({ params, searchParams }: Props) {
             material: pieza.material,
             precio: pieza.precio,
             descripcion: pieza.descripcion,
+            publico: pieza.publico ?? "UNISEX",
           }}
         />
       </Seccion>

@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { X } from "lucide-react";
 import { guardarPieza } from "@/app/admin/acciones";
+import clsx from "clsx";
 import { fotoCloudinary } from "@/lib/formas";
+import { publicos } from "@/lib/publico";
 import { SubidorFotos } from "./SubidorFotos";
 import { Aviso, BotonEnviar, Campo, claseCampo } from "./ui";
 
@@ -14,6 +16,7 @@ interface Valores {
   material?: string;
   precio?: number;
   descripcion?: string;
+  publico?: string;
 }
 
 const materialesSugeridos = [
@@ -108,6 +111,32 @@ export function FormularioPieza({
           </select>
         </Campo>
       </div>
+
+      <fieldset>
+        <legend className="mb-1.5 block text-sm text-marfil/90">¿Para quién es?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {publicos.map((p) => (
+            <label key={p.valor} className="cursor-pointer">
+              <input
+                type="radio"
+                name="publico"
+                value={p.valor}
+                defaultChecked={(v.publico ?? "UNISEX") === p.valor}
+                className="peer sr-only"
+              />
+              <span
+                className={clsx(
+                  "block rounded-xl border border-borde bg-carbon py-3 text-center text-sm text-marfil/85 transition",
+                  "peer-checked:border-oro peer-checked:bg-oro/15 peer-checked:text-oro peer-focus-visible:ring-2 peer-focus-visible:ring-oro/60",
+                )}
+              >
+                {p.texto}
+              </span>
+            </label>
+          ))}
+        </div>
+        <span className="mt-1 block text-xs text-humo">Unisex aparece tanto en el filtro de hombre como en el de mujer.</span>
+      </fieldset>
 
       <Campo etiqueta="Nombre" ayuda="Así aparece en el catálogo. Ej.: Anillo Serpiente Esmeralda">
         <input name="nombre" required minLength={2} maxLength={80} defaultValue={v.nombre} className={claseCampo} />

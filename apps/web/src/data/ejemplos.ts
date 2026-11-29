@@ -13,7 +13,11 @@ export const categoriasEjemplo: Categoria[] = [
   { slug: "aretes", nombre: "Aretes", singular: "par de aretes", articulo: "el" },
 ];
 
-type PiezaCruda = Omit<Pieza, "categoria" | "imagenes" | "acento"> & { categoria: string; acento?: Acento };
+type PiezaCruda = Omit<Pieza, "categoria" | "imagenes" | "acento" | "publico"> & {
+  categoria: string;
+  acento?: Acento;
+  publico?: Pieza["publico"];
+};
 
 const piezasCrudas: PiezaCruda[] = [
   {
@@ -42,6 +46,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "A-042",
+    publico: "HOMBRE",
     nombre: "Anillo Negro Mate",
     categoria: "anillos",
     material: "Acero inoxidable negro",
@@ -66,6 +71,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "C-019",
+    publico: "MUJER",
     nombre: "Collar Corazón Rubí",
     categoria: "collares",
     material: "Aleación plateada con cristal",
@@ -77,6 +83,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "A-041",
+    publico: "MUJER",
     nombre: "Anillo Serpiente Esmeralda",
     categoria: "anillos",
     material: "Baño de oro con cristales verdes",
@@ -89,6 +96,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "R-007",
+    publico: "MUJER",
     nombre: "Aretes Gota Zafiro",
     categoria: "aretes",
     material: "Acero inoxidable con cristal azul",
@@ -100,6 +108,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "K-005",
+    publico: "HOMBRE",
     nombre: "Cadena Eslabón Cubano",
     categoria: "cadenas",
     material: "Acero inoxidable dorado",
@@ -144,6 +153,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "R-006",
+    publico: "MUJER",
     nombre: "Aretes Argolla Dorada",
     categoria: "aretes",
     material: "Acero con baño de oro",
@@ -168,6 +178,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "C-016",
+    publico: "MUJER",
     nombre: "Collar Rosa Plateada",
     categoria: "collares",
     material: "Aleación plateada",
@@ -192,6 +203,7 @@ const piezasCrudas: PiezaCruda[] = [
   },
   {
     codigo: "A-039",
+    publico: "HOMBRE",
     nombre: "Anillo Negro Liso",
     categoria: "anillos",
     material: "Acero inoxidable negro",
@@ -233,6 +245,7 @@ export const feriasEjemplo: Feria[] = [
 
 export const piezasEjemplo: Pieza[] = piezasCrudas.map((p) => ({
   ...p,
+  publico: p.publico ?? "UNISEX",
   categoria: categoriasEjemplo.find((c) => c.slug === p.categoria)!,
   imagenes: [],
   acento: p.acento ?? acentoDeCodigo(p.codigo),
