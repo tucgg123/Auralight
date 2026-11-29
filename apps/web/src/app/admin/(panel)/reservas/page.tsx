@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import clsx from "clsx";
 import { AccionesReserva } from "@/components/admin/AccionesReserva";
-import { apiAdmin, type EstadoReserva, type ReservaAdmin } from "@/lib/admin/api";
+import { AvisosCelular } from "@/components/admin/AvisosCelular";
+import { apiAdmin, ErrorApi, type EstadoAvisos, type EstadoReserva, type ReservaAdmin } from "@/lib/admin/api";
 import { formatearHora, formatearPrecio } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Reservas" };
@@ -42,7 +43,14 @@ function Miniatura({ r }: { r: ReservaAdmin }) {
 }
 
 export default async function Reservas() {
-  const { vigentes, recientes } = await apiAdmin<{ vigentes: ReservaAdmin[]; recientes: ReservaAdmin[] }>("/admin/reservas");
+  const [{ vigentes, recientes }, avisos] = await Promise.all([
+    apiAdmin<{ vigentes: ReservaAdmin[]; recientes: ReservaAdmin[] }>("/admin/reservas"),
+    // Si la API es anterior a los avisos, la página se ve igual que antes.
+    apiAdmin<EstadoAvisos>("/admin/avisos").catch((e: unknown) => {
+      if (e instanceof ErrorApi) return null;
+      throw e;
+    }),
+  ]);
   const ahora = Date.now();
 
   return (
@@ -54,6 +62,8 @@ export default async function Reservas() {
           venza mientras acuerdan la entrega.
         </p>
       </div>
+
+      <AvisosCelular estado={avisos} />
 
       {vigentes.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-borde p-8 text-center text-sm text-humo">

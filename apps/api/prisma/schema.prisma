@@ -148,3 +148,18 @@ model Venta {
   @@index([fecha])
   @@map("venta")
 }
+
+/// Un celular o computador donde el administrador activó los avisos de reservas (web push).
+model SuscripcionAviso {
+  id          String    @id @default(uuid()) @db.Uuid
+  /// Dirección que da el navegador para entregarle avisos. Única por dispositivo.
+  endpoint    String    @unique
+  p256dh      String
+  auth        String
+  /// Nombre amable del dispositivo ("iPhone", "Android", "Computador") para mostrarlo en el panel.
+  dispositivo String    @default("Dispositivo")
+  creadaEn    DateTime  @default(now()) @map("creada_en")
+  ultimoAviso DateTime? @map("ultimo_aviso")
+
+  @@map("suscripcion_aviso")
+}
