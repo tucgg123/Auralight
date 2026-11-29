@@ -1,5 +1,8 @@
 export type EstadoPieza = "DISPONIBLE" | "RESERVADA" | "VENDIDA" | "OCULTA";
 
+/** A quién va dirigida una pieza. */
+export type Publico = "HOMBRE" | "MUJER" | "UNISEX";
+
 export type Acento = "esmeralda" | "zafiro" | "rubi" | "oro" | "onix" | "perla";
 
 export type Forma = "anillo" | "manilla" | "collar" | "aretes" | "cadena";
@@ -21,6 +24,7 @@ export interface Pieza {
   precio: number;
   descripcion: string;
   estado: EstadoPieza;
+  publico: Publico;
   /** URLs de Cloudinary, la primera es la principal. Vacío = se muestra una ilustración. */
   imagenes: string[];
   /** Color de la ilustración cuando no hay foto */

@@ -7,6 +7,7 @@ import { GaleriaPieza } from "@/components/GaleriaPieza";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
 import { codigosParaPrerender, piezaPorCodigo, relacionadas } from "@/lib/datos";
+import { textoPublico } from "@/lib/publico";
 import { formatearPrecio, mensajePieza } from "@/lib/formato";
 
 type Props = { params: Promise<{ codigo: string }> };
@@ -63,10 +64,14 @@ export default async function DetallePieza({ params }: Props) {
 
           <p className="mt-5 leading-relaxed text-marfil/85">{pieza.descripcion}</p>
 
-          <dl className="mt-6 grid grid-cols-2 gap-3 text-sm">
+          <dl className="mt-6 grid grid-cols-3 gap-3 text-sm">
             <div className="rounded-xl border border-borde bg-carbon p-3">
               <dt className="text-humo">Material</dt>
               <dd className="mt-0.5 text-marfil">{pieza.material}</dd>
+            </div>
+            <div className="rounded-xl border border-borde bg-carbon p-3">
+              <dt className="text-humo">Para</dt>
+              <dd className="mt-0.5 text-marfil">{textoPublico(pieza.publico)}</dd>
             </div>
             <div className="rounded-xl border border-borde bg-carbon p-3">
               <dt className="text-humo">Unidades</dt>

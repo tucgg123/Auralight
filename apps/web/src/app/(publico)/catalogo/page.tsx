@@ -4,6 +4,7 @@ import { Filtros, type ValoresFiltro } from "@/components/Filtros";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
 import { categorias, piezasPublicas } from "@/lib/datos";
 import { familiaMaterial, familiasMaterial } from "@/lib/formas";
+import { paraPublico } from "@/lib/publico";
 
 export const metadata: Metadata = {
   title: "Catálogo",
@@ -19,7 +20,7 @@ export default async function Catalogo({ searchParams }: Props) {
   const valores: ValoresFiltro = {
     categoria: texto(sp.categoria),
     material: texto(sp.material),
-    precio: texto(sp.precio),
+    para: texto(sp.para),
     orden: texto(sp.orden),
   };
 
@@ -27,10 +28,7 @@ export default async function Catalogo({ searchParams }: Props) {
   let lista = todas;
   if (valores.categoria) lista = lista.filter((p) => p.categoria.slug === valores.categoria);
   if (valores.material) lista = lista.filter((p) => familiaMaterial(p.material) === valores.material);
-  if (valores.precio) {
-    const [min, max] = valores.precio.split("-").map(Number);
-    if (!Number.isNaN(min) && !Number.isNaN(max)) lista = lista.filter((p) => p.precio >= min && p.precio <= max);
-  }
+  if (valores.para) lista = lista.filter((p) => paraPublico(p, valores.para));
   if (valores.orden === "precio-asc") lista = [...lista].sort((a, b) => a.precio - b.precio);
   if (valores.orden === "precio-desc") lista = [...lista].sort((a, b) => b.precio - a.precio);
 

@@ -9,7 +9,7 @@
 import "server-only";
 import { categoriasEjemplo, feriasEjemplo, piezasEjemplo } from "@/data/ejemplos";
 import { acentoDeCodigo } from "./formas";
-import type { Categoria, EstadoPieza, Feria, Pieza } from "./tipos";
+import type { Categoria, EstadoPieza, Feria, Pieza, Publico } from "./tipos";
 
 export const ETIQUETA_CATALOGO = "catalogo";
 export const ETIQUETA_FERIAS = "ferias";
@@ -24,6 +24,7 @@ interface PiezaApi {
   material: string;
   precio: number;
   estado: EstadoPieza;
+  publico?: Publico;
   categoria: Categoria;
   imagenes: { url: string | null }[];
   creadoEn: string;
@@ -60,6 +61,8 @@ function aPieza(p: PiezaApi): Pieza {
     material: p.material,
     precio: p.precio,
     estado: p.estado,
+    // Si la API aún no tiene el campo (despliegue a medias), la pieza cuenta como unisex.
+    publico: p.publico ?? "UNISEX",
     categoria: p.categoria,
     imagenes: p.imagenes.map((i) => i.url).filter((u): u is string => Boolean(u)),
     acento: acentoDeCodigo(p.codigo),

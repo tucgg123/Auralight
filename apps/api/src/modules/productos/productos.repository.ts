@@ -16,6 +16,7 @@ export type ProductoCompleto = Prisma.ProductoGetPayload<{ include: typeof inclu
 export interface Filtro {
   estados: EstadoProducto[];
   categoria?: string;
+  publico?: "HOMBRE" | "MUJER" | "UNISEX";
   precioMin?: number;
   precioMax?: number;
   q?: string;
@@ -31,6 +32,7 @@ export class ProductosRepository {
     const where: Prisma.ProductoWhereInput = {
       estado: { in: f.estados },
       ...(f.categoria && { categoria: { slug: f.categoria } }),
+      ...(f.publico && { publico: { in: f.publico === "UNISEX" ? ["UNISEX"] : [f.publico, "UNISEX"] } }),
       ...((f.precioMin !== undefined || f.precioMax !== undefined) && {
         precio: { gte: f.precioMin, lte: f.precioMax },
       }),
@@ -69,7 +71,14 @@ export class ProductosRepository {
    * Crea la pieza con un código nuevo. El consecutivo se incrementa de forma atómica
    * dentro de la transacción, así dos piezas creadas a la vez nunca comparten código.
    */
-  crear(datos: { nombre: string; material: string; precio: number; descripcion: string; categoriaId: number }) {
+  crear(datos: {
+    nombre: string;
+    material: string;
+    precio: number;
+    descripcion: string;
+    categoriaId: number;
+    publico?: "HOMBRE" | "MUJER" | "UNISEX";
+  }) {
     return this.prisma.$transaction(async (tx) => {
       const cat = await tx.categoria.update({
         where: { id: datos.categoriaId },

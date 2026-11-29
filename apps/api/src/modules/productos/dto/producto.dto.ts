@@ -2,6 +2,9 @@ import { ApiPropertyOptional, ApiProperty, PartialType } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
 
+export const PUBLICOS = ["HOMBRE", "MUJER", "UNISEX"] as const;
+export type Publico = (typeof PUBLICOS)[number];
+
 const recortar = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class CrearProductoDto {
@@ -36,6 +39,11 @@ export class CrearProductoDto {
   @IsString()
   @MaxLength(1000)
   descripcion?: string;
+
+  @ApiPropertyOptional({ enum: PUBLICOS, default: "UNISEX", description: "A quién va dirigida la pieza" })
+  @IsOptional()
+  @IsIn(PUBLICOS, { message: "El público debe ser HOMBRE, MUJER o UNISEX." })
+  publico?: Publico;
 }
 
 export class ActualizarProductoDto extends PartialType(CrearProductoDto) {}
@@ -48,6 +56,10 @@ export class CambiarEstadoDto {
 
 export class FiltroProductosDto {
   @ApiPropertyOptional() @IsOptional() @IsString() categoria?: string;
+  @ApiPropertyOptional({ enum: PUBLICOS, description: "HOMBRE o MUJER incluyen también las piezas unisex" })
+  @IsOptional()
+  @IsIn(PUBLICOS)
+  publico?: Publico;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() precioMin?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() precioMax?: number;
   @ApiPropertyOptional({ description: "Texto a buscar en nombre, código o material" })

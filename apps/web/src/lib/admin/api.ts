@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Publico } from "@/lib/tipos";
 import { COOKIE_ACCESO, urlApi } from "./sesion";
 
 export class ErrorApi extends Error {
@@ -50,6 +51,7 @@ export interface PiezaAdmin {
   material: string;
   precio: number;
   estado: EstadoPieza;
+  publico: Publico;
   categoria: { slug: string; nombre: string; singular: string; articulo: string };
   imagenes: { id: string; publicId: string; url: string | null }[];
   creadoEn: string;

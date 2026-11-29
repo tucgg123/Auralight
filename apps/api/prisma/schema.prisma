@@ -20,6 +20,13 @@ enum EstadoProducto {
   OCULTA
 }
 
+/// A quién va dirigida una pieza (filtro «Para» del catálogo).
+enum Publico {
+  HOMBRE
+  MUJER
+  UNISEX
+}
+
 enum EstadoReserva {
   ACTIVA
   CONFIRMADA
@@ -75,6 +82,7 @@ model Producto {
   /// Pesos colombianos, entero sin decimales.
   precio         Int
   estado         EstadoProducto @default(DISPONIBLE)
+  publico        Publico        @default(UNISEX)
   reservadoHasta DateTime?      @map("reservado_hasta")
   categoriaId    Int            @map("categoria_id")
   categoria      Categoria      @relation(fields: [categoriaId], references: [id])
