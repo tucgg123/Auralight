@@ -9,6 +9,13 @@ export const incluirProducto = {
   venta: {
     select: { id: true, fecha: true, canal: true, precioFinal: true, feria: { select: { id: true, nombre: true } } },
   },
+  /** La reserva vigente, si hay (a lo sumo una por pieza). */
+  reservas: {
+    where: { estado: { in: ["ACTIVA", "CONFIRMADA"] } },
+    orderBy: { creadaEn: "desc" },
+    take: 1,
+    select: { id: true, estado: true, expiraEn: true, creadaEn: true },
+  },
 } satisfies Prisma.ProductoInclude;
 
 export type ProductoCompleto = Prisma.ProductoGetPayload<{ include: typeof incluirProducto }>;
@@ -23,14 +30,36 @@ export interface Filtro {
   orden?: "recientes" | "precio-asc" | "precio-desc" | "vendidas";
 }
 
+/** Una pieza reservada cuyo tiempo ya pasó cuenta como disponible (vencimiento perezoso). */
+export function reservaVencida(p: { estado: EstadoProducto; reservadoHasta: Date | null }, ahora = new Date()) {
+  return p.estado === "RESERVADA" && p.reservadoHasta !== null && p.reservadoHasta < ahora;
+}
+
+/**
+ * Filtro por estado que respeta el vencimiento perezoso: pedir DISPONIBLE incluye las reservadas
+ * vencidas, y pedir solo RESERVADA las excluye. Así funciona aunque el cron no haya pasado.
+ */
+export function condicionEstados(estados: EstadoProducto[], ahora: Date): Prisma.ProductoWhereInput {
+  const disponible = estados.includes("DISPONIBLE");
+  const reservada = estados.includes("RESERVADA");
+  const otros = estados.filter((e) => e !== "DISPONIBLE" && e !== "RESERVADA");
+  const o: Prisma.ProductoWhereInput[] = [];
+  if (otros.length) o.push({ estado: { in: otros } });
+  if (disponible) o.push({ estado: "DISPONIBLE" });
+  if (disponible && reservada) o.push({ estado: "RESERVADA" });
+  else if (disponible) o.push({ estado: "RESERVADA", reservadoHasta: { lt: ahora } });
+  else if (reservada) o.push({ estado: "RESERVADA", OR: [{ reservadoHasta: null }, { reservadoHasta: { gte: ahora } }] });
+  return { OR: o };
+}
+
 /** Único lugar de este módulo que habla con la base de datos. */
 @Injectable()
 export class ProductosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listar(f: Filtro): Promise<ProductoCompleto[]> {
+  listar(f: Filtro, ahora = new Date()): Promise<ProductoCompleto[]> {
     const where: Prisma.ProductoWhereInput = {
-      estado: { in: f.estados },
+      AND: [condicionEstados(f.estados, ahora)],
       ...(f.categoria && { categoria: { slug: f.categoria } }),
       ...(f.publico && { publico: { in: f.publico === "UNISEX" ? ["UNISEX"] : [f.publico, "UNISEX"] } }),
       ...((f.precioMin !== undefined || f.precioMax !== undefined) && {
@@ -95,13 +124,24 @@ export class ProductosRepository {
     return this.prisma.producto.update({ where: { id }, data: datos, include: incluirProducto });
   }
 
-  /** Cambia el estado solo si la pieza no está vendida. Devuelve cuántas filas cambió (0 o 1). */
-  async cambiarEstadoSiNoVendida(id: string, estado: "DISPONIBLE" | "OCULTA") {
-    const r = await this.prisma.producto.updateMany({
-      where: { id, estado: { not: "VENDIDA" } },
-      data: { estado, reservadoHasta: null },
+  /**
+   * Cambia el estado solo si la pieza no está vendida y cancela su reserva vigente, si tenía.
+   * Devuelve cuántas filas cambió (0 o 1).
+   */
+  cambiarEstadoSiNoVendida(id: string, estado: "DISPONIBLE" | "OCULTA") {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.producto.updateMany({
+        where: { id, estado: { not: "VENDIDA" } },
+        data: { estado, reservadoHasta: null },
+      });
+      if (r.count > 0) {
+        await tx.reserva.updateMany({
+          where: { productoId: id, estado: { in: ["ACTIVA", "CONFIRMADA"] } },
+          data: { estado: "CANCELADA" },
+        });
+      }
+      return r.count;
     });
-    return r.count;
   }
 
   eliminar(id: string) {

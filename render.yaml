@@ -37,3 +37,9 @@ services:
         value: auralight
       - key: GEMINI_API_KEY
         sync: false
+      # Reservas de «Lo quiero» (Fase 2)
+      - key: RESERVA_MINUTOS
+        value: "30"
+      # El mismo valor va en el secreto CRON_SECRET del repositorio en GitHub (cron de liberar reservas).
+      - key: CRON_SECRET
+        sync: false

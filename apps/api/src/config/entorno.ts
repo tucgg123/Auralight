@@ -11,6 +11,12 @@ export interface Entorno {
   cloudinary: { cloudName: string; apiKey: string; apiSecret: string; folder: string } | null;
   /** Gemini es opcional: sin la key, el botón de sugerencias del panel avisa que no está activo. */
   gemini: { apiKey: string; modelo: string } | null;
+  /** Peticiones por minuto que acepta cada IP. Las pruebas E2E lo suben: todo llega desde la misma máquina. */
+  limitePorMinuto: number;
+  /** Secreto del cron que libera reservas vencidas. Sin él, ese endpoint responde 503. */
+  cronSecret: string | null;
+  /** Cuánto dura una reserva hecha desde la web (minutos). */
+  reservaMinutos: number;
 }
 
 export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
@@ -46,7 +52,15 @@ export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
     gemini: env.GEMINI_API_KEY
       ? { apiKey: env.GEMINI_API_KEY, modelo: env.GEMINI_MODEL || "gemini-flash-latest" }
       : null,
+    limitePorMinuto: enteroEntre(env.LIMITE_PETICIONES_POR_MINUTO, 10, 100_000, 120),
+    cronSecret: env.CRON_SECRET && env.CRON_SECRET.length >= 16 ? env.CRON_SECRET : null,
+    reservaMinutos: enteroEntre(env.RESERVA_MINUTOS, 5, 24 * 60, 30),
   };
+}
+
+function enteroEntre(valor: string | undefined, min: number, max: number, porDefecto: number) {
+  const n = Number(valor);
+  return Number.isInteger(n) && n >= min && n <= max ? n : porDefecto;
 }
 
 export const ENTORNO = Symbol("ENTORNO");

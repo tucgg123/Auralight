@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ExternalLink } from "lucide-react";
 import { AccionesPieza } from "@/components/admin/AccionesPieza";
+import { AccionesReserva } from "@/components/admin/AccionesReserva";
 import { FormularioPieza } from "@/components/admin/FormularioPieza";
 import { GestorFotos } from "@/components/admin/GestorFotos";
 import { PanelVenta } from "@/components/admin/PanelVenta";
@@ -13,14 +14,15 @@ import { apiAdmin, ErrorApi, type FeriaAdmin, type PiezaAdmin } from "@/lib/admi
 import { textoPublicacion } from "@/lib/admin/instagram";
 import { sitio } from "@/lib/config";
 import { categorias } from "@/lib/datos";
+import { formatearHora } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Editar pieza" };
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ nueva?: string; fotos?: string }> };
 
-function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function Seccion({ titulo, id, children }: { titulo: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-borde bg-carbon/60 p-4 sm:p-6">
+    <section id={id} className="scroll-mt-24 rounded-2xl border border-borde bg-carbon/60 p-4 sm:p-6">
       <h2 className="mb-4 text-xs uppercase tracking-[0.2em] text-pavo-claro">{titulo}</h2>
       {children}
     </section>
@@ -64,6 +66,17 @@ export default async function EditarPieza({ params, searchParams }: Props) {
       {nueva && <Aviso estado={{ ok: `¡Listo! La pieza #${pieza.codigo} ya está publicada.` }} />}
       {fotos === "error" && <Aviso estado={{ error: "La pieza se creó, pero alguna foto no se pudo agregar. Súbela de nuevo abajo." }} />}
 
+      {pieza.reserva && (
+        <Seccion titulo="Reserva">
+          <p className="mb-3 text-sm text-marfil/90">
+            {pieza.reserva.expiraEn
+              ? `Alguien la apartó desde la página. Vence a las ${formatearHora(pieza.reserva.expiraEn)}.`
+              : "Reserva confirmada: queda apartada hasta que la vendas o la liberes."}
+          </p>
+          <AccionesReserva reserva={pieza.reserva} />
+        </Seccion>
+      )}
+
       <Seccion titulo="Fotos">
         <GestorFotos productoId={pieza.id} imagenes={pieza.imagenes} />
       </Seccion>
@@ -77,7 +90,7 @@ export default async function EditarPieza({ params, searchParams }: Props) {
         />
       </Seccion>
 
-      <Seccion titulo={pieza.venta ? "Venta" : "Registrar venta"}>
+      <Seccion id="venta" titulo={pieza.venta ? "Venta" : "Registrar venta"}>
         <PanelVenta pieza={pieza} ferias={ferias} />
       </Seccion>
 

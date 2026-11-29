@@ -43,6 +43,8 @@ export default defineConfig({
         WEB_ORIGIN: `http://localhost:${PUERTO_WEB}`,
         ADMIN_EMAIL: ADMIN.email,
         ADMIN_PASSWORD: ADMIN.contrasena,
+        // La compilación de la web y las pruebas llegan todas desde la misma IP: sin esto se topan con el límite.
+        LIMITE_PETICIONES_POR_MINUTO: "5000",
       },
     },
     {

@@ -43,9 +43,21 @@ export function enlaceWhatsApp(texto: string) {
   return `https://wa.me/${sitio.whatsapp}?text=${encodeURIComponent(texto)}`;
 }
 
-export function mensajePieza(pieza: Pieza) {
+export function mensajePieza(pieza: Pieza, { apartada = false } = {}) {
   const que = `${pieza.categoria.articulo} ${pieza.categoria.singular}`;
+  const cierre = apartada ? "Acabo de apartar la pieza en la página." : "¿Sigue disponible?";
   return `Hola Auralight, quiero ${que} #${pieza.codigo} (${pieza.nombre}, ${formatearPrecio(
     pieza.precio,
-  )}). ¿Sigue disponible?\n${sitio.url}/pieza/${pieza.codigo}`;
+  )}). ${cierre}\n${sitio.url}/pieza/${pieza.codigo}`;
+}
+
+export function mensajeAvisar(pieza: Pieza) {
+  return `Hola Auralight, si se libera la pieza #${pieza.codigo} (${pieza.nombre}), ¿me avisan?`;
+}
+
+const horaBogota = new Intl.DateTimeFormat("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+
+/** «3:40 p. m.», en la hora de Colombia. */
+export function formatearHora(iso: string) {
+  return horaBogota.format(new Date(iso));
 }

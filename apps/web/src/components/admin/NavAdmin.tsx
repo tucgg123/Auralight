@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { BarChart3, CalendarDays, Gem, MoreHorizontal, Plus, Receipt, Tags, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarDays, Clock, Gem, MoreHorizontal, Plus, Receipt, Tags, type LucideIcon } from "lucide-react";
 
 interface Enlace {
   href: string;
@@ -18,6 +18,7 @@ interface Enlace {
 const enlaces: Enlace[] = [
   { href: "/admin/piezas", texto: "Piezas", icono: Gem, exacto: true, movil: true },
   { href: "/admin/piezas/nueva", texto: "Nueva", icono: Plus, exacto: true, movil: true },
+  { href: "/admin/reservas", texto: "Reservas", icono: Clock, movil: true },
   { href: "/admin/ventas", texto: "Ventas", icono: Receipt, movil: true },
   { href: "/admin/estadisticas", texto: "Estadísticas", icono: BarChart3 },
   { href: "/admin/categorias", texto: "Categorías", icono: Tags },
@@ -57,14 +58,12 @@ const claseBotonMovil = (activo: boolean) =>
  */
 export function NavAdminMovil() {
   const activo = useActivo();
-  const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const principales = enlaces.filter((e) => e.movil);
   const resto = enlaces.filter((e) => !e.movil);
 
   // Se cierra al navegar o al tocar fuera.
-  useEffect(() => setAbierto(false), [ruta]);
   useEffect(() => {
     if (!abierto) return;
     const cerrar = (ev: PointerEvent) => {
@@ -106,6 +105,7 @@ export function NavAdminMovil() {
               <li key={e.href}>
                 <Link
                   href={e.href}
+                  onClick={() => setAbierto(false)}
                   className={clsx(
                     "flex items-center gap-3 px-4 py-3 text-sm hover:bg-grafito",
                     activo(e) ? "text-oro" : "text-marfil/90",

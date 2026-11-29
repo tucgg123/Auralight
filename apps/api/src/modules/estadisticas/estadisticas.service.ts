@@ -24,8 +24,15 @@ export class EstadisticasService {
         },
         orderBy: { fecha: "asc" },
       }),
-      this.prisma.producto.aggregate({ where: { estado: "DISPONIBLE" }, _count: true, _sum: { precio: true } }),
-      this.prisma.producto.count({ where: { estado: "RESERVADA" } }),
+      // Una reserva vencida cuenta como disponible aunque el cron aún no la haya liberado (vencimiento perezoso).
+      this.prisma.producto.aggregate({
+        where: { OR: [{ estado: "DISPONIBLE" }, { estado: "RESERVADA", reservadoHasta: { lt: ahora } }] },
+        _count: true,
+        _sum: { precio: true },
+      }),
+      this.prisma.producto.count({
+        where: { estado: "RESERVADA", OR: [{ reservadoHasta: null }, { reservadoHasta: { gte: ahora } }] },
+      }),
       this.prisma.producto.count({ where: { estado: "OCULTA" } }),
     ]);
 

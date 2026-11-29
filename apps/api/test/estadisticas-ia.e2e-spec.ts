@@ -36,6 +36,11 @@ describe("Estadísticas e IA (integración)", () => {
       prisma.producto.create({ data: { codigo, nombre: codigo, material: "Acero", precio, estado, categoriaId: cat.id } });
 
     await crear("A-001", 30_000, "DISPONIBLE");
+    // Reserva vencida (cuenta como disponible) y reserva vigente.
+    const vencida = await crear("A-004", 10_000, "DISPONIBLE");
+    const vigente = await crear("A-005", 20_000, "DISPONIBLE");
+    await prisma.producto.update({ where: { id: vencida.id }, data: { estado: "RESERVADA", reservadoHasta: new Date(Date.now() - 60_000) } });
+    await prisma.producto.update({ where: { id: vigente.id }, data: { estado: "RESERVADA", reservadoHasta: new Date(Date.now() + 600_000) } });
     const v1 = await crear("A-002", 40_000, "VENDIDA");
     const v2 = await crear("A-003", 50_000, "VENDIDA");
     await prisma.venta.create({ data: { productoId: v1.id, precioFinal: 35_000, canal: "FERIA", feriaId: feria.id } });
@@ -57,7 +62,8 @@ describe("Estadísticas e IA (integración)", () => {
     expect(r.body.resumen).toMatchObject({ ingresos: 85_000, piezas: 2, ticketPromedio: 42_500, descuentos: 5_000 });
     expect(r.body.porCanal.map((c: { canal: string }) => c.canal)).toEqual(["INSTAGRAM", "FERIA"]);
     expect(r.body.porFeria[0]).toMatchObject({ nombre: "Feria del Parque", ingresos: 35_000 });
-    expect(r.body.inventario).toEqual({ disponibles: 1, valorDisponible: 30_000, reservadas: 0, ocultas: 0 });
+    // Una reserva vencida vuelve a contar como disponible.
+    expect(r.body.inventario).toEqual({ disponibles: 2, valorDisponible: 40_000, reservadas: 1, ocultas: 0 });
     expect(r.body.porMes).toHaveLength(12);
   });
 

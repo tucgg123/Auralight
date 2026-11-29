@@ -8,3 +8,4 @@ process.env.CLOUDINARY_CLOUD_NAME = "demo-auralight";
 process.env.CLOUDINARY_API_KEY = "123456";
 process.env.CLOUDINARY_API_SECRET = "secreto-de-prueba";
 process.env.CLOUDINARY_FOLDER = "auralight";
+process.env.CRON_SECRET = "cron-secreto-de-prueba-0123";
