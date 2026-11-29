@@ -63,6 +63,25 @@ export interface PiezaAdmin {
     precioFinal: number;
     feria: { id: string; nombre: string } | null;
   };
+  /** Reserva vigente (activa o confirmada). */
+  reserva?: null | { id: string; estado: "ACTIVA" | "CONFIRMADA"; creadaEn: string; expiraEn: string | null };
+}
+
+export type EstadoReserva = "ACTIVA" | "CONFIRMADA" | "VENCIDA" | "CANCELADA" | "CONVERTIDA";
+
+export interface ReservaAdmin {
+  id: string;
+  estado: EstadoReserva;
+  creadaEn: string;
+  /** null si está confirmada: no vence. */
+  expiraEn: string | null;
+  producto: { id: string; codigo: string; nombre: string; precio: number; estado: EstadoPieza; foto: string | null };
+}
+
+export interface ResumenVentas {
+  cantidad: number;
+  total: number;
+  porCanal: { canal: Canal; cantidad: number; total: number }[];
 }
 
 export interface CategoriaAdmin {
@@ -84,6 +103,8 @@ export interface FeriaAdmin {
   fecha: string;
   horario: string | null;
   _count: { ventas: number };
+  /** Suma de lo vendido en la feria (puede faltar si la API es anterior a la Fase 2). */
+  totalVendido?: number;
 }
 
 export interface VentaAdmin {

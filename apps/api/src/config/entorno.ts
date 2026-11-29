@@ -9,6 +9,10 @@ export interface Entorno {
   jwtRefreshSecret: string;
   webOrigins: string[];
   cloudinary: { cloudName: string; apiKey: string; apiSecret: string; folder: string } | null;
+  /** Secreto del cron que libera reservas vencidas. Sin él, ese endpoint responde 503. */
+  cronSecret: string | null;
+  /** Cuánto dura una reserva hecha desde la web (minutos). */
+  reservaMinutos: number;
 }
 
 export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
@@ -41,7 +45,14 @@ export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
       .map((o) => o.trim())
       .filter(Boolean),
     cloudinary,
+    cronSecret: env.CRON_SECRET && env.CRON_SECRET.length >= 16 ? env.CRON_SECRET : null,
+    reservaMinutos: enteroEntre(env.RESERVA_MINUTOS, 5, 24 * 60, 30),
   };
+}
+
+function enteroEntre(valor: string | undefined, min: number, max: number, porDefecto: number) {
+  const n = Number(valor);
+  return Number.isInteger(n) && n >= min && n <= max ? n : porDefecto;
 }
 
 export const ENTORNO = Symbol("ENTORNO");

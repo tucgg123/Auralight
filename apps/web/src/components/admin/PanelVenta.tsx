@@ -17,7 +17,10 @@ export function PanelVenta({
   ferias: { id: string; nombre: string; fecha: string }[];
 }) {
   const [estado, accion, cargando] = useActionState(registrarVenta, {});
-  const [canal, setCanal] = useState<Canal>("WHATSAPP");
+  // Hoy en Colombia: si hay feria hoy, la venta probablemente fue ahí; si alguien la apartó en la página, fue por la web.
+  const hoy = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+  const feriaDeHoy = ferias.find((f) => f.fecha.slice(0, 10) === hoy);
+  const [canal, setCanal] = useState<Canal>(pieza.reserva ? "WEB" : feriaDeHoy ? "FERIA" : "WHATSAPP");
   const [deshecho, setDeshecho] = useState<EstadoFormulario>();
   const [deshaciendo, iniciar] = useTransition();
   const [confirmar, setConfirmar] = useState(false);
@@ -65,8 +68,7 @@ export function PanelVenta({
     );
   }
 
-  // La feria de hoy o la más reciente aparece primero.
-  const hoy = new Date().toISOString().slice(0, 10);
+  // La feria de hoy o la más cercana aparece primero.
   const feriasOrdenadas = [...ferias].sort(
     (a, b) => Math.abs(Date.parse(a.fecha) - Date.parse(hoy)) - Math.abs(Date.parse(b.fecha) - Date.parse(hoy)),
   );

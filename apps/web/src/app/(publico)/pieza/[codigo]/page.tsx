@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Clock, Gem, Truck } from "lucide-react";
+import { BotonReservar } from "@/components/BotonReservar";
 import { BotonWhatsApp } from "@/components/BotonWhatsApp";
 import { GaleriaPieza } from "@/components/GaleriaPieza";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
-import { codigosParaPrerender, piezaPorCodigo, relacionadas } from "@/lib/datos";
+import { codigosParaPrerender, piezaPorCodigo, relacionadas, urlApiPublica } from "@/lib/datos";
 import { textoPublico } from "@/lib/publico";
-import { formatearPrecio, mensajePieza } from "@/lib/formato";
+import { enlaceWhatsApp, formatearHora, formatearPrecio, mensajeAvisar, mensajePieza } from "@/lib/formato";
 
 type Props = { params: Promise<{ codigo: string }> };
 
@@ -82,12 +83,13 @@ export default async function DetallePieza({ params }: Props) {
           <div className="mt-8">
             {pieza.estado === "DISPONIBLE" && (
               <>
-                <BotonWhatsApp mensaje={mensajePieza(pieza)} className="w-full py-4 text-base sm:w-auto sm:px-10">
-                  Lo quiero
-                </BotonWhatsApp>
-                <p className="mt-3 text-xs text-humo">
-                  Se abre WhatsApp con el código <span className="font-mono">#{pieza.codigo}</span> ya escrito.
-                </p>
+                <BotonReservar
+                  api={urlApiPublica}
+                  codigo={pieza.codigo}
+                  enlace={enlaceWhatsApp(mensajePieza(pieza))}
+                  enlaceApartada={enlaceWhatsApp(mensajePieza(pieza, { apartada: true }))}
+                  enlaceAvisar={enlaceWhatsApp(mensajeAvisar(pieza))}
+                />
               </>
             )}
             {pieza.estado === "RESERVADA" && (
@@ -96,13 +98,12 @@ export default async function DetallePieza({ params }: Props) {
                   <Clock size={18} aria-hidden="true" /> Alguien la está apartando
                 </p>
                 <p className="mt-1 text-sm text-humo">
-                  Si la reserva vence, vuelve a estar disponible. Puedes pedir que te avisemos.
+                  {pieza.reservadaHasta
+                    ? `Está apartada hasta las ${formatearHora(pieza.reservadaHasta)}. Si no se concreta, vuelve a estar disponible.`
+                    : "Si la reserva no se concreta, vuelve a estar disponible."}{" "}
+                  Puedes pedir que te avisemos.
                 </p>
-                <BotonWhatsApp
-                  variante="secundario"
-                  className="mt-4"
-                  mensaje={`Hola Auralight, si se libera la pieza #${pieza.codigo} (${pieza.nombre}), ¿me avisan?`}
-                >
+                <BotonWhatsApp variante="secundario" className="mt-4" mensaje={mensajeAvisar(pieza)}>
                   Avísame si se libera
                 </BotonWhatsApp>
               </div>

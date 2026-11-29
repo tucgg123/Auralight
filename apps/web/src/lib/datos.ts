@@ -16,6 +16,8 @@ export const ETIQUETA_FERIAS = "ferias";
 
 const API_URL = process.env.API_URL?.replace(/\/$/, "");
 export const usaApi = Boolean(API_URL);
+/** La URL de la API es pública (el navegador la llama para reservar); se pasa a los componentes de cliente. */
+export const urlApiPublica = API_URL ?? null;
 
 interface PiezaApi {
   codigo: string;
@@ -24,6 +26,7 @@ interface PiezaApi {
   material: string;
   precio: number;
   estado: EstadoPieza;
+  reservadaHasta?: string | null;
   publico?: Publico;
   categoria: Categoria;
   imagenes: { url: string | null }[];
@@ -61,6 +64,7 @@ function aPieza(p: PiezaApi): Pieza {
     material: p.material,
     precio: p.precio,
     estado: p.estado,
+    reservadaHasta: p.reservadaHasta ?? null,
     // Si la API aún no tiene el campo (despliegue a medias), la pieza cuenta como unisex.
     publico: p.publico ?? "UNISEX",
     categoria: p.categoria,

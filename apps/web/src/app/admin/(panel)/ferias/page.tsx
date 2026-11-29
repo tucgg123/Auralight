@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
 import { FormularioFeria } from "@/components/admin/FormularioFeria";
 import { apiAdmin, type FeriaAdmin } from "@/lib/admin/api";
-import { formatearFecha } from "@/lib/formato";
+import { formatearFecha, formatearPrecio } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Ferias" };
 
@@ -41,10 +42,18 @@ export default async function Ferias() {
                       {f.fecha.slice(0, 10) >= hoy ? "Próxima" : "Pasada"}
                     </span>
                     <p className="mt-1 text-humo">{f._count.ventas === 1 ? "1 venta" : `${f._count.ventas} ventas`}</p>
+                    {f._count.ventas > 0 && f.totalVendido !== undefined && (
+                      <p className="text-oro">{formatearPrecio(f.totalVendido)}</p>
+                    )}
                   </div>
                 </div>
               </summary>
               <div className="mt-4 border-t border-borde pt-4">
+                {f._count.ventas > 0 && (
+                  <Link href={`/admin/ventas?feria=${f.id}`} className="mb-4 inline-block text-sm text-oro hover:underline">
+                    Ver las ventas de esta feria →
+                  </Link>
+                )}
                 <FormularioFeria feria={{ ...f, ventas: f._count.ventas }} />
               </div>
             </details>

@@ -1,7 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
-import type { RegistrarVentaDto } from "./dto/venta.dto";
+import type { FiltroVentasDto, RegistrarVentaDto } from "./dto/venta.dto";
+
+/** Medianoche en Colombia (UTC-5) del día dado, en UTC. */
+const inicioDiaColombia = (dia: string) => new Date(`${dia.slice(0, 10)}T05:00:00Z`);
+const DIA = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class VentasService {
@@ -65,10 +69,39 @@ export class VentasService {
     });
   }
 
-  listar(limite = 50) {
+  private where(f: FiltroVentasDto): Prisma.VentaWhereInput {
+    return {
+      canal: f.canal,
+      feriaId: f.feriaId,
+      fecha: {
+        gte: f.desde ? inicioDiaColombia(f.desde) : undefined,
+        lt: f.hasta ? new Date(inicioDiaColombia(f.hasta).getTime() + DIA) : undefined,
+      },
+    };
+  }
+
+  async resumen(f: FiltroVentasDto = {}) {
+    const grupos = await this.prisma.venta.groupBy({
+      by: ["canal"],
+      where: this.where(f),
+      _count: { _all: true },
+      _sum: { precioFinal: true },
+    });
+    const porCanal = grupos
+      .map((g) => ({ canal: g.canal, cantidad: g._count._all, total: g._sum.precioFinal ?? 0 }))
+      .sort((a, b) => b.total - a.total);
+    return {
+      cantidad: porCanal.reduce((s, g) => s + g.cantidad, 0),
+      total: porCanal.reduce((s, g) => s + g.total, 0),
+      porCanal,
+    };
+  }
+
+  listar(f: FiltroVentasDto = {}) {
     return this.prisma.venta.findMany({
+      where: this.where(f),
       orderBy: { fecha: "desc" },
-      take: limite,
+      take: f.limite ?? 100,
       include: {
         producto: { select: { id: true, codigo: true, nombre: true, precio: true } },
         feria: { select: { id: true, nombre: true } },

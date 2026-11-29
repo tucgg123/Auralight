@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { AdminGuard, AdminId } from "../auth/admin.guard";
-import { RegistrarVentaDto } from "./dto/venta.dto";
+import { FiltroVentasDto, RegistrarVentaDto } from "./dto/venta.dto";
 import { VentasService } from "./ventas.service";
 
 @ApiTags("admin")
@@ -26,8 +26,15 @@ export class VentasController {
     return this.ventas.deshacer(id);
   }
 
+  /** Ventas más recientes primero, con filtros por canal, feria y fechas. */
   @Get("ventas")
-  listar() {
-    return this.ventas.listar();
+  listar(@Query() filtro: FiltroVentasDto) {
+    return this.ventas.listar(filtro);
+  }
+
+  /** Totales (cantidad e ingresos) por canal para el mismo filtro, sin el límite de la lista. */
+  @Get("ventas/resumen")
+  resumen(@Query() filtro: FiltroVentasDto) {
+    return this.ventas.resumen(filtro);
   }
 }

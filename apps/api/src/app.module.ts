@@ -7,6 +7,7 @@ import { CategoriasModule } from "./modules/categorias/categorias.module";
 import { FeriasModule } from "./modules/ferias/ferias.module";
 import { ImagenesModule } from "./modules/imagenes/imagenes.module";
 import { ProductosModule } from "./modules/productos/productos.module";
+import { ReservasModule } from "./modules/reservas/reservas.module";
 import { SaludController } from "./modules/salud/salud.controller";
 import { VentasModule } from "./modules/ventas/ventas.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -23,6 +24,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     ImagenesModule,
     VentasModule,
     FeriasModule,
+    ReservasModule,
   ],
   controllers: [SaludController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

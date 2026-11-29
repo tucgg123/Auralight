@@ -24,6 +24,8 @@ export interface Pieza {
   precio: number;
   descripcion: string;
   estado: EstadoPieza;
+  /** Fecha ISO hasta la que está apartada. null si no está reservada o si la reserva no vence. */
+  reservadaHasta?: string | null;
   publico: Publico;
   /** URLs de Cloudinary, la primera es la principal. Vacío = se muestra una ilustración. */
   imagenes: string[];

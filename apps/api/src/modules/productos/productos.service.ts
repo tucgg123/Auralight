@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { CloudinaryService } from "../imagenes/cloudinary.service";
 import type { ActualizarProductoDto, CrearProductoDto, FiltroAdminDto, FiltroProductosDto } from "./dto/producto.dto";
-import { ProductosRepository, type ProductoCompleto } from "./productos.repository";
+import { ProductosRepository, reservaVencida, type ProductoCompleto } from "./productos.repository";
 
 const ESTADOS_PUBLICOS = ["DISPONIBLE", "RESERVADA"] as const;
 
@@ -103,14 +103,17 @@ export class ProductosService {
     return p.imagenes.map((i) => ({ id: i.id, publicId: i.publicId, url: this.cloudinary.url(i.publicId) }));
   }
 
-  aPublico(p: ProductoCompleto) {
+  aPublico(p: ProductoCompleto, ahora = new Date()) {
+    const vencida = reservaVencida(p, ahora);
     return {
       codigo: p.codigo,
       nombre: p.nombre,
       descripcion: p.descripcion,
       material: p.material,
       precio: p.precio,
-      estado: p.estado,
+      estado: vencida ? ("DISPONIBLE" as const) : p.estado,
+      /** Hasta cuándo está apartada. null si no está reservada o si la reserva está confirmada (no vence). */
+      reservadaHasta: !vencida && p.estado === "RESERVADA" ? p.reservadoHasta : null,
       publico: p.publico,
       categoria: p.categoria,
       imagenes: this.imagenes(p),
@@ -120,6 +123,12 @@ export class ProductosService {
   }
 
   aAdmin(p: ProductoCompleto) {
-    return { ...this.aPublico(p), id: p.id, actualizadoEn: p.actualizadoEn, venta: p.venta };
+    const ahora = new Date();
+    const r = p.reservas[0];
+    const reserva =
+      r && !(r.estado === "ACTIVA" && r.expiraEn < ahora)
+        ? { id: r.id, estado: r.estado, creadaEn: r.creadaEn, expiraEn: r.estado === "CONFIRMADA" ? null : r.expiraEn }
+        : null;
+    return { ...this.aPublico(p, ahora), id: p.id, actualizadoEn: p.actualizadoEn, venta: p.venta, reserva };
   }
 }

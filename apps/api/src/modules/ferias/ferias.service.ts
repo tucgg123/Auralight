@@ -23,11 +23,17 @@ export class FeriasService {
     return { proximas, pasadas };
   }
 
-  todas() {
-    return this.prisma.feria.findMany({
-      orderBy: { fecha: "desc" },
-      include: { _count: { select: { ventas: true } } },
-    });
+  /** Todas las ferias, con cuántas piezas se vendieron en cada una y cuánto sumaron. */
+  async todas() {
+    const [ferias, totales] = await Promise.all([
+      this.prisma.feria.findMany({
+        orderBy: { fecha: "desc" },
+        include: { _count: { select: { ventas: true } } },
+      }),
+      this.prisma.venta.groupBy({ by: ["feriaId"], where: { feriaId: { not: null } }, _sum: { precioFinal: true } }),
+    ]);
+    const total = new Map(totales.map((t) => [t.feriaId, t._sum.precioFinal ?? 0]));
+    return ferias.map((f) => ({ ...f, totalVendido: total.get(f.id) ?? 0 }));
   }
 
   crear(dto: CrearFeriaDto) {
