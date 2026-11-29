@@ -301,3 +301,27 @@ export async function eliminarFeria(id: string): Promise<EstadoFormulario> {
   refrescarFerias();
   return { ok: "Feria eliminada." };
 }
+
+// ---- Reservas ----
+
+export async function gestionarReserva(
+  id: string,
+  accion: "confirmar" | "extender" | "liberar",
+  minutos?: number,
+): Promise<EstadoFormulario> {
+  try {
+    await apiAdmin(`/admin/reservas/${id}`, { method: "PATCH", body: JSON.stringify({ accion, minutos }) });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
+  refrescarCatalogo();
+  return {
+    ok:
+      accion === "confirmar"
+        ? "Reserva confirmada: la pieza queda apartada hasta que la vendas o la liberes."
+        : accion === "extender"
+          ? "Listo, le sumamos tiempo a la reserva."
+          : "Reserva liberada: la pieza volvió a estar disponible.",
+  };
+}

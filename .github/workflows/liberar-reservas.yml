@@ -1,0 +1,40 @@
+# Libera las reservas vencidas cada 15 minutos (sección 7 del plan).
+# No es indispensable: el sitio ya trata como disponible una reserva vencida (vencimiento perezoso).
+# Este cron solo deja la base de datos al día para el panel y las estadísticas.
+#
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   API_URL      URL de la API en Render, por ejemplo https://auralight-api.onrender.com
+#   CRON_SECRET  el mismo valor que CRON_SECRET en Render
+name: Liberar reservas vencidas
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  liberar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a la API
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::Faltan los secretos API_URL o CRON_SECRET; no se hace nada."
+            exit 0
+          fi
+          # Render (plan gratuito) puede tardar en despertar: hasta 3 intentos con espera.
+          for intento in 1 2 3; do
+            if curl --fail-with-body -sS --max-time 90 -X POST \
+                 -H "Authorization: Bearer $CRON_SECRET" \
+                 "${API_URL%/}/internal/reservas/liberar"; then
+              echo
+              exit 0
+            fi
+            echo "Intento $intento falló; reintentando en 20 s…"
+            sleep 20
+          done
+          exit 1

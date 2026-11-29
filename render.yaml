@@ -35,3 +35,9 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: auralight
+      # Reservas de «Lo quiero» (Fase 2)
+      - key: RESERVA_MINUTOS
+        value: "30"
+      # El mismo valor va en el secreto CRON_SECRET del repositorio en GitHub (cron de liberar reservas).
+      - key: CRON_SECRET
+        sync: false
