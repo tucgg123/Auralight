@@ -43,3 +43,12 @@ services:
       # El mismo valor va en el secreto CRON_SECRET del repositorio en GitHub (cron de liberar reservas).
       - key: CRON_SECRET
         sync: false
+      # Avisos por correo de piezas nuevas (Fase 4). Sin RESEND_API_KEY, el formulario dice que aún no están activos.
+      - key: RESEND_API_KEY
+        sync: false
+      # Quién envía. Con un dominio verificado en Resend, por ejemplo: Auralight <avisos@tudominio.com>
+      - key: AVISOS_REMITENTE
+        sync: false
+      # Sitio web al que llevan los enlaces de los correos.
+      - key: SITIO_URL
+        value: https://auralightt.vercel.app

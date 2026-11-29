@@ -1,10 +1,27 @@
 import Link from "next/link";
 import { sitio } from "@/lib/config";
+import { urlApiPublica } from "@/lib/datos";
+import { SuscripcionAvisos } from "./SuscripcionAvisos";
 import { enlaceWhatsApp } from "@/lib/formato";
 
 export function Pie() {
   return (
     <footer className="mt-24 border-t border-borde">
+      {urlApiPublica && (
+        <section aria-labelledby="titulo-avisos" className="border-b border-borde bg-carbon/50">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:gap-10">
+            <div className="max-w-md">
+              <h2 id="titulo-avisos" className="font-display text-xl text-marfil">
+                Entérate primero de las piezas nuevas
+              </h2>
+              <p className="mt-1 text-sm text-humo">Cada pieza existe una sola vez. Déjanos tu correo y te avisamos cuando lleguen.</p>
+            </div>
+            <div className="w-full sm:max-w-md">
+              <SuscripcionAvisos api={urlApiPublica} />
+            </div>
+          </div>
+        </section>
+      )}
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
         <div>
           <p className="font-display text-lg tracking-[0.18em] texto-oro">AURALIGHT</p>

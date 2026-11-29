@@ -107,6 +107,9 @@ pnpm lint && pnpm typecheck
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Fotos. Sin ellas, las piezas se muestran con ilustración |
 | `GEMINI_API_KEY` | Opcional. Activa las sugerencias con IA al subir una pieza ([se saca gratis aquí](https://aistudio.google.com/apikey)) |
 | `GEMINI_MODEL` | Opcional. Modelo de Gemini; por defecto `gemini-flash-latest` |
+| `RESEND_API_KEY` | Opcional. Activa los avisos por correo de piezas nuevas ([se saca aquí](https://resend.com/api-keys)) |
+| `AVISOS_REMITENTE` | Remitente de los avisos, por ejemplo `Auralight <avisos@tudominio.com>` (necesita el dominio verificado en Resend) |
+| `SITIO_URL` | Sitio al que llevan los enlaces de los correos; por defecto, el primer `WEB_ORIGIN` |
 
 **Web** (`apps/web/.env.local`)
 
@@ -125,6 +128,10 @@ pnpm lint && pnpm typecheck
    administrador si no existen (no cambia la contraseña de un administrador que ya existe).
    Con Neon, usa la conexión directa (sin `-pooler` en el host) para que las migraciones funcionen.
 4. **Vercel:** en el proyecto web agrega `API_URL` con la dirección de Render y vuelve a desplegar.
+5. **Avisos de piezas nuevas (opcional):** en Resend verifica tu dominio, crea una API key y ponla en Render como
+   `RESEND_API_KEY`, junto con `AVISOS_REMITENTE`. El cron `.github/workflows/avisos-piezas-nuevas.yml` usa los
+   mismos secretos `API_URL` y `CRON_SECRET` del de reservas. Cada hora revisa si hay piezas nuevas y, cuando lleva
+   una hora sin subirse ninguna, manda un solo correo con todas a quienes confirmaron su suscripción.
 
 ## Próximos pasos (Fase 2)
 

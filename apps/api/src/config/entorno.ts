@@ -17,6 +17,15 @@ export interface Entorno {
   cronSecret: string | null;
   /** Cuánto dura una reserva hecha desde la web (minutos). */
   reservaMinutos: number;
+  /**
+   * Resend, para los avisos por correo de piezas nuevas. Opcional: sin RESEND_API_KEY
+   * el formulario de suscripción responde que los avisos aún no están activos.
+   */
+  resend: { apiKey: string; remitente: string } | null;
+  /** URL del sitio web, para los enlaces de los correos (piezas, confirmar, darse de baja). */
+  sitioUrl: string;
+  /** URL pública de esta API (Render la da sola en RENDER_EXTERNAL_URL). Para la baja con un clic del correo. */
+  apiUrlPublica: string | null;
 }
 
 export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
@@ -39,15 +48,19 @@ export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
         }
       : null;
 
+  const webOrigins = (env.WEB_ORIGIN ?? "http://localhost:3000")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const sinBarra = (u: string) => u.replace(/\/+$/, "");
+  const apiPublica = env.API_PUBLIC_URL || env.RENDER_EXTERNAL_URL;
+
   return {
     puerto: Number(env.PORT ?? 4000),
     databaseUrl: env.DATABASE_URL!,
     jwtAccessSecret: env.JWT_ACCESS_SECRET!,
     jwtRefreshSecret: env.JWT_REFRESH_SECRET!,
-    webOrigins: (env.WEB_ORIGIN ?? "http://localhost:3000")
-      .split(",")
-      .map((o) => o.trim())
-      .filter(Boolean),
+    webOrigins,
     cloudinary,
     gemini: env.GEMINI_API_KEY
       ? { apiKey: env.GEMINI_API_KEY, modelo: env.GEMINI_MODEL || "gemini-flash-latest" }
@@ -55,6 +68,11 @@ export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
     limitePorMinuto: enteroEntre(env.LIMITE_PETICIONES_POR_MINUTO, 10, 100_000, 120),
     cronSecret: env.CRON_SECRET && env.CRON_SECRET.length >= 16 ? env.CRON_SECRET : null,
     reservaMinutos: enteroEntre(env.RESERVA_MINUTOS, 5, 24 * 60, 30),
+    resend: env.RESEND_API_KEY
+      ? { apiKey: env.RESEND_API_KEY, remitente: env.AVISOS_REMITENTE || "Auralight <onboarding@resend.dev>" }
+      : null,
+    sitioUrl: sinBarra(env.SITIO_URL || webOrigins[0] || "http://localhost:3000"),
+    apiUrlPublica: apiPublica ? sinBarra(apiPublica) : null,
   };
 }
 

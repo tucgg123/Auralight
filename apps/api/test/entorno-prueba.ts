@@ -9,3 +9,7 @@ process.env.CLOUDINARY_API_KEY = "123456";
 process.env.CLOUDINARY_API_SECRET = "secreto-de-prueba";
 process.env.CLOUDINARY_FOLDER = "auralight";
 process.env.CRON_SECRET = "cron-secreto-de-prueba-0123";
+process.env.RESEND_API_KEY = "re_prueba_0123456789";
+process.env.AVISOS_REMITENTE = "Auralight <avisos@auralight.test>";
+process.env.SITIO_URL = "https://tienda.test";
+process.env.API_PUBLIC_URL = "https://api.tienda.test";
