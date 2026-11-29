@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { cerrarSesion } from "@/app/admin/acciones";
+import { BotonInstalarApp } from "@/components/admin/AppAdmin";
 import { NavAdmin, NavAdminMovil } from "@/components/admin/NavAdmin";
 import { urlApi } from "@/lib/admin/sesion";
 
@@ -29,6 +30,7 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
           </Link>
           <NavAdmin />
           <div className="flex items-center gap-4">
+            <BotonInstalarApp />
             <Link href="/" target="_blank" className="text-xs text-humo hover:text-oro">
               Ver tienda
             </Link>

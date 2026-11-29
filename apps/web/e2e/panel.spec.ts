@@ -87,3 +87,34 @@ test.describe("panel de administración", () => {
     await expect(page.getByRole("link", { name: "Todo", exact: true })).toHaveAttribute("aria-current", "page");
   });
 });
+
+test.describe("panel como app instalable", () => {
+  test("el panel se puede instalar y la tienda no se toca", async ({ page, context }) => {
+    // La tienda no trae el manifiesto de la app ni queda en manos del service worker.
+    await page.goto("/");
+    await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+
+    await page.goto("/admin/login");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/app-admin/manifest.webmanifest");
+    const alcance = await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      return reg.scope;
+    });
+    expect(alcance).toMatch(/\/admin$/);
+
+    const manifiesto = await (await page.request.get("/app-admin/manifest.webmanifest")).json();
+    expect(manifiesto.scope).toBe("/admin");
+    expect(manifiesto.start_url).toBe("/admin");
+
+    // Sin internet: pantalla amable en vez del error del navegador.
+    await page.reload();
+    await context.setOffline(true);
+    await page.goto("/admin/reservas").catch(() => {});
+    await expect(page.getByRole("heading", { name: "SIN CONEXIÓN" })).toBeVisible();
+    await context.setOffline(false);
+
+    // Con internet, el panel sigue pidiendo iniciar sesión como siempre (nada quedó guardado).
+    await page.goto("/admin/reservas");
+    await expect(page).toHaveURL(/\/admin\/login/);
+  });
+});
