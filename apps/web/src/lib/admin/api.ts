@@ -124,3 +124,10 @@ export interface FirmaSubida {
   signature: string;
   urlSubida: string;
 }
+
+export interface EstadoAvisos {
+  /** false si la API no tiene las claves VAPID configuradas. */
+  activos: boolean;
+  clavePublica: string | null;
+  dispositivos: { id: string; dispositivo: string; creadaEn: string; ultimoAviso: string | null }[];
+}

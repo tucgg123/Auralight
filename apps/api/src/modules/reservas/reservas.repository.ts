@@ -37,7 +37,10 @@ export class ReservasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   productoPorCodigo(codigo: string) {
-    return this.prisma.producto.findUnique({ where: { codigo }, select: { id: true, estado: true, reservadoHasta: true } });
+    return this.prisma.producto.findUnique({
+      where: { codigo },
+      select: { id: true, nombre: true, precio: true, estado: true, reservadoHasta: true },
+    });
   }
 
   productosPorCodigos(codigos: string[]) {

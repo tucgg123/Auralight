@@ -9,3 +9,9 @@ process.env.CLOUDINARY_API_KEY = "123456";
 process.env.CLOUDINARY_API_SECRET = "secreto-de-prueba";
 process.env.CLOUDINARY_FOLDER = "auralight";
 process.env.CRON_SECRET = "cron-secreto-de-prueba-0123";
+// Claves VAPID de usar y tirar: se generan en cada corrida, los avisos de prueba nunca salen a internet.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const vapid = (require("web-push") as typeof import("web-push")).generateVAPIDKeys();
+process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
+process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
+process.env.VAPID_SUBJECT = "mailto:pruebas@auralight.co";

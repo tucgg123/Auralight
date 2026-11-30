@@ -17,6 +17,11 @@ export interface Entorno {
   cronSecret: string | null;
   /** Cuánto dura una reserva hecha desde la web (minutos). */
   reservaMinutos: number;
+  /**
+   * Claves VAPID para los avisos push al celular del administrador. Opcionales: sin ellas,
+   * el panel dice que los avisos no están activos y las reservas funcionan igual.
+   */
+  avisos: { clavePublica: string; clavePrivada: string; contacto: string } | null;
 }
 
 export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
@@ -55,12 +60,27 @@ export function cargarEntorno(env: NodeJS.ProcessEnv = process.env): Entorno {
     limitePorMinuto: enteroEntre(env.LIMITE_PETICIONES_POR_MINUTO, 10, 100_000, 120),
     cronSecret: env.CRON_SECRET && env.CRON_SECRET.length >= 16 ? env.CRON_SECRET : null,
     reservaMinutos: enteroEntre(env.RESERVA_MINUTOS, 5, 24 * 60, 30),
+    avisos:
+      env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+        ? {
+            clavePublica: env.VAPID_PUBLIC_KEY.trim(),
+            clavePrivada: env.VAPID_PRIVATE_KEY.trim(),
+            contacto: contactoVapid(env.VAPID_SUBJECT || env.ADMIN_EMAIL),
+          }
+        : null,
   };
 }
 
 function enteroEntre(valor: string | undefined, min: number, max: number, porDefecto: number) {
   const n = Number(valor);
   return Number.isInteger(n) && n >= min && n <= max ? n : porDefecto;
+}
+
+/** Los servicios de push piden un contacto (mailto: o https:) por si hay problemas con los envíos. */
+function contactoVapid(valor: string | undefined) {
+  const v = (valor ?? "").trim();
+  if (/^(mailto:|https:\/\/)/.test(v)) return v;
+  return v.includes("@") ? `mailto:${v}` : "https://auralightt.vercel.app";
 }
 
 export const ENTORNO = Symbol("ENTORNO");
