@@ -7,7 +7,8 @@
  * guarda en el navegador es el carrito y la lista de deseos (localStorage), para que no se pierdan
  * al recargar o volver otro día. Eso es «funcional» y se puede desactivar: entonces las listas viven
  * solo mientras la pestaña esté abierta. La preferencia misma se guarda (es necesaria para no
- * volver a preguntar en cada página).
+ * volver a preguntar en cada página), igual que la reserva en curso («auralight:llave» y
+ * «auralight:apartadas», ver mis-reservas.ts), que evita que el cliente se quede por fuera de su propia reserva.
  *
  * El panel de administración sí usa cookies de sesión (httpOnly), pero solo para quien inicia sesión.
  */

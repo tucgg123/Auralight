@@ -138,6 +138,14 @@ export default function Privacidad() {
               <td className="p-3">Necesario · almacenamiento local</td>
             </tr>
             <tr>
+              <td className="p-3">Tu reserva en curso</td>
+              <td className="p-3">
+                Si apartas una pieza, recordar que la apartaste tú (un código aleatorio y los datos de la pieza), para
+                que al volver puedas seguir con el pedido o cancelarlo. Se borra cuando la reserva termina.
+              </td>
+              <td className="p-3">Necesario · almacenamiento local</td>
+            </tr>
+            <tr>
               <td className="p-3">Carrito y lista de deseos</td>
               <td className="p-3">
                 Que las piezas que guardaste sigan ahí al recargar o volver otro día. Solo queda en tu dispositivo.
