@@ -5,6 +5,7 @@ import { EntornoModule } from "./config/config.module";
 import { ENTORNO, type Entorno } from "./config/entorno";
 import { AuthModule } from "./modules/auth/auth.module";
 import { NovedadesModule } from "./modules/novedades/novedades.module";
+import { AvisosModule } from "./modules/avisos/avisos.module";
 import { CategoriasModule } from "./modules/categorias/categorias.module";
 import { EstadisticasModule } from "./modules/estadisticas/estadisticas.module";
 import { FeriasModule } from "./modules/ferias/ferias.module";
@@ -35,6 +36,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     EstadisticasModule,
     ReservasModule,
     NovedadesModule,
+    AvisosModule,
   ],
   controllers: [SaludController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

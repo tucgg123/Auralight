@@ -13,3 +13,9 @@ process.env.RESEND_API_KEY = "re_prueba_0123456789";
 process.env.AVISOS_REMITENTE = "Auralight <avisos@auralight.test>";
 process.env.SITIO_URL = "https://tienda.test";
 process.env.API_PUBLIC_URL = "https://api.tienda.test";
+// Claves VAPID de usar y tirar: se generan en cada corrida, los avisos de prueba nunca salen a internet.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const vapid = (require("web-push") as typeof import("web-push")).generateVAPIDKeys();
+process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
+process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
+process.env.VAPID_SUBJECT = "mailto:pruebas@auralight.co";

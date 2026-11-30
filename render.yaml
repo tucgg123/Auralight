@@ -52,3 +52,9 @@ services:
       # Sitio web al que llevan los enlaces de los correos.
       - key: SITIO_URL
         value: https://auralightt.vercel.app
+      # Avisos al celular cuando entra una reserva (web push). Se generan una vez con:
+      #   pnpm --filter api exec web-push generate-vapid-keys
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false

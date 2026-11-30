@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from "class-validator";
 
 export class CrearReservaDto {
   @ApiProperty({ example: "A-042", description: "Código de la pieza" })
@@ -8,6 +8,22 @@ export class CrearReservaDto {
   @IsString()
   @Matches(/^[A-Z]{1,3}-\d{1,5}$/, { message: "Código de pieza inválido." })
   codigo: string;
+}
+
+/** Cuántas piezas puede llevar un pedido del carrito. Igual al máximo de reservas por persona. */
+export const MAX_PIEZAS_POR_PEDIDO = 6;
+
+export class CrearPedidoDto {
+  @ApiProperty({ example: ["A-042", "C-017"], description: `Códigos de las piezas del carrito (máximo ${MAX_PIEZAS_POR_PEDIDO})` })
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value) ? value.map((v) => (typeof v === "string" ? v.trim().toUpperCase() : v)) : value,
+  )
+  @IsArray({ message: "Envía la lista de piezas." })
+  @ArrayMinSize(1, { message: "El carrito está vacío." })
+  @ArrayMaxSize(MAX_PIEZAS_POR_PEDIDO, { message: `Un pedido puede tener máximo ${MAX_PIEZAS_POR_PEDIDO} piezas.` })
+  @IsString({ each: true })
+  @Matches(/^[A-Z]{1,3}-\d{1,5}$/, { each: true, message: "Código de pieza inválido." })
+  codigos: string[];
 }
 
 export const ACCIONES_RESERVA = ["confirmar", "extender", "liberar"] as const;

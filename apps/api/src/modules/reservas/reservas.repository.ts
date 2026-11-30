@@ -37,7 +37,25 @@ export class ReservasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   productoPorCodigo(codigo: string) {
-    return this.prisma.producto.findUnique({ where: { codigo }, select: { id: true, estado: true, reservadoHasta: true } });
+    return this.prisma.producto.findUnique({
+      where: { codigo },
+      select: { id: true, nombre: true, precio: true, estado: true, reservadoHasta: true },
+    });
+  }
+
+  productosPorCodigos(codigos: string[]) {
+    return this.prisma.producto.findMany({
+      where: { codigo: { in: codigos } },
+      select: { id: true, codigo: true, nombre: true, precio: true, estado: true },
+    });
+  }
+
+  /** Reservas web activas de la misma persona, con su pieza (para no «chocar» con sus propias reservas). */
+  activasDe(ipHash: string, ahora: Date) {
+    return this.prisma.reserva.findMany({
+      where: { ipHash, estado: "ACTIVA", expiraEn: { gt: ahora } },
+      select: { productoId: true, expiraEn: true },
+    });
   }
 
   /** Reservas web que siguen corriendo para la misma persona (por hash de IP). */

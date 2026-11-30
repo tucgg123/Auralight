@@ -10,12 +10,13 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ENTORNO, type Entorno } from "../../config/entorno";
+import { AvisosService } from "../avisos/avisos.service";
 import { CloudinaryService } from "../imagenes/cloudinary.service";
-import type { AccionReserva } from "./dto/reserva.dto";
+import { MAX_PIEZAS_POR_PEDIDO, type AccionReserva } from "./dto/reserva.dto";
 import { Rechazo, ReservasRepository, type ReservaCompleta } from "./reservas.repository";
 
-/** Cuántas reservas web puede tener corriendo a la vez una misma conexión. */
-export const MAX_RESERVAS_POR_PERSONA = 3;
+/** Cuántas reservas web puede tener corriendo a la vez una misma conexión (alcanza para un carrito lleno). */
+export const MAX_RESERVAS_POR_PERSONA = MAX_PIEZAS_POR_PEDIDO;
 /** Minutos que suma «extender» si no se dice cuántos. */
 export const MINUTOS_EXTENSION = 60;
 const MINUTO = 60_000;
@@ -27,6 +28,7 @@ export class ReservasService {
   constructor(
     private readonly repo: ReservasRepository,
     private readonly cloudinary: CloudinaryService,
+    private readonly avisos: AvisosService,
     @Inject(ENTORNO) private readonly entorno: Entorno,
   ) {}
 
@@ -53,11 +55,69 @@ export class ReservasService {
     const expiraEn = new Date(ahora.getTime() + this.entorno.reservaMinutos * MINUTO);
     try {
       const r = await this.repo.reservar(producto.id, ahora, expiraEn, ipHash);
+      // Aviso al celular del administrador. Va en segundo plano: no demora ni arriesga la reserva.
+      this.avisos.avisarReserva({
+        piezas: [{ codigo, nombre: producto.nombre, precio: producto.precio }],
+        minutos: this.entorno.reservaMinutos,
+      });
       return { id: r.id, codigo, expiraEn: r.expiraEn, minutos: this.entorno.reservaMinutos };
     } catch (e) {
       if (e instanceof Rechazo) throw new ConflictException("Esta pieza acaba de ser reservada.");
       throw e;
     }
+  }
+
+  /**
+   * Pedido del carrito. Cada pieza se aparta en su propia transacción (con la misma regla atómica
+   * de «Lo quiero»), así una pieza que otra persona apartó primero no tumba el resto del pedido.
+   * Las piezas que la misma persona ya tenía apartadas cuentan como apartadas.
+   */
+  async reservarPedido(codigos: string[], ip: string, ahora = new Date()) {
+    const pedidos = [...new Set(codigos)];
+    const productos = new Map((await this.repo.productosPorCodigos(pedidos)).map((p) => [p.codigo, p]));
+    const ipHash = this.hashIp(ip);
+    const mias = new Map((await this.repo.activasDe(ipHash, ahora)).map((r) => [r.productoId, r.expiraEn]));
+
+    const nuevas = pedidos.filter((c) => {
+      const p = productos.get(c);
+      return p && !mias.has(p.id) && (p.estado === "DISPONIBLE" || p.estado === "RESERVADA");
+    });
+    if (mias.size + nuevas.length > MAX_RESERVAS_POR_PERSONA) {
+      throw new HttpException(
+        `Puedes apartar hasta ${MAX_RESERVAS_POR_PERSONA} piezas a la vez. Quita algunas del carrito o escríbenos por WhatsApp y te ayudamos.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const expiraEn = new Date(ahora.getTime() + this.entorno.reservaMinutos * MINUTO);
+    const apartadas: { codigo: string; nombre: string; precio: number; expiraEn: Date }[] = [];
+    const noDisponibles: { codigo: string; motivo: "no-existe" | "vendida" | "reservada" }[] = [];
+
+    for (const codigo of pedidos) {
+      const p = productos.get(codigo);
+      if (!p || p.estado === "OCULTA") {
+        noDisponibles.push({ codigo, motivo: "no-existe" });
+        continue;
+      }
+      if (p.estado === "VENDIDA") {
+        noDisponibles.push({ codigo, motivo: "vendida" });
+        continue;
+      }
+      const mia = mias.get(p.id);
+      if (mia) {
+        apartadas.push({ codigo, nombre: p.nombre, precio: p.precio, expiraEn: mia });
+        continue;
+      }
+      try {
+        const r = await this.repo.reservar(p.id, ahora, expiraEn, ipHash);
+        apartadas.push({ codigo, nombre: p.nombre, precio: p.precio, expiraEn: r.expiraEn });
+      } catch (e) {
+        if (!(e instanceof Rechazo)) throw e;
+        noDisponibles.push({ codigo, motivo: "reservada" });
+      }
+    }
+
+    return { minutos: this.entorno.reservaMinutos, apartadas, noDisponibles };
   }
 
   // ---- Administración ----

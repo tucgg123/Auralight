@@ -153,12 +153,12 @@ describe("Reservas (integración)", () => {
       await reservar("no es un código").expect(400);
     });
 
-    it("una misma persona no puede apartar más de 3 piezas a la vez", async () => {
+    it("una misma persona no puede apartar más de 6 piezas a la vez", async () => {
       const yo = otraPersona();
-      for (let i = 0; i < 3; i++) await reservar((await crearPieza()).codigo, yo).expect(201);
+      for (let i = 0; i < 6; i++) await reservar((await crearPieza()).codigo, yo).expect(201);
       const r = await reservar((await crearPieza()).codigo, yo);
       expect(r.status).toBe(429);
-      expect(r.body.mensaje).toMatch(/3 piezas apartadas/);
+      expect(r.body.mensaje).toMatch(/6 piezas apartadas/);
       // Otra persona sí puede.
       await reservar((await crearPieza()).codigo).expect(201);
     });
@@ -175,6 +175,77 @@ describe("Reservas (integración)", () => {
       await reservar(pieza.codigo).expect(201);
       await http().post(`/admin/productos/${pieza.id}/venta`).set(auth()).send({ canal: "WEB" }).expect(201);
       expect((await prisma.reserva.findFirstOrThrow({ where: { productoId: pieza.id } })).estado).toBe("CONVERTIDA");
+    });
+  });
+
+  describe("pedido del carrito", () => {
+    const pedir = (codigos: string[], cabeceras = otraPersona()) =>
+      http().post("/reservas/pedido").set(cabeceras).send({ codigos });
+
+    it("aparta todas las piezas del carrito de una vez", async () => {
+      const a = await crearPieza("Anillo uno", 15000);
+      const b = await crearPieza("Anillo dos", 25000);
+      const r = await pedir([a.codigo, b.codigo.toLowerCase()]).expect(201);
+      expect(r.body.minutos).toBe(30);
+      expect(r.body.noDisponibles).toEqual([]);
+      expect(r.body.apartadas).toMatchObject([
+        { codigo: a.codigo, nombre: "Anillo uno", precio: 15000 },
+        { codigo: b.codigo, nombre: "Anillo dos", precio: 25000 },
+      ]);
+      for (const p of [a, b]) {
+        expect((await prisma.producto.findUniqueOrThrow({ where: { id: p.id } })).estado).toBe("RESERVADA");
+      }
+      expect(await prisma.reserva.count({ where: { productoId: { in: [a.id, b.id] }, estado: "ACTIVA" } })).toBe(2);
+    });
+
+    it("si una pieza ya no está, aparta las demás y dice cuál falló", async () => {
+      const libre = await crearPieza();
+      const ocupada = await crearPieza();
+      const vendida = await crearPieza();
+      await reservar(ocupada.codigo).expect(201);
+      await http().post(`/admin/productos/${vendida.id}/venta`).set(auth()).send({ canal: "FERIA" }).expect(201);
+
+      const r = await pedir([libre.codigo, ocupada.codigo, vendida.codigo, "Z-999"]).expect(201);
+      expect(r.body.apartadas.map((p: { codigo: string }) => p.codigo)).toEqual([libre.codigo]);
+      expect(r.body.noDisponibles).toEqual([
+        { codigo: ocupada.codigo, motivo: "reservada" },
+        { codigo: vendida.codigo, motivo: "vendida" },
+        { codigo: "Z-999", motivo: "no-existe" },
+      ]);
+    });
+
+    it("las piezas que la misma persona ya había apartado cuentan como suyas", async () => {
+      const yo = otraPersona();
+      const a = await crearPieza();
+      const b = await crearPieza();
+      await reservar(a.codigo, yo).expect(201);
+      const r = await pedir([a.codigo, b.codigo], yo).expect(201);
+      expect(r.body.apartadas).toHaveLength(2);
+      expect(r.body.noDisponibles).toEqual([]);
+      expect(await prisma.reserva.count({ where: { productoId: a.id } })).toBe(1);
+    });
+
+    it("dos carritos con la misma pieza: solo uno se la lleva", async () => {
+      const comun = await crearPieza();
+      const respuestas = await Promise.all(Array.from({ length: 8 }, () => pedir([comun.codigo])));
+      const conPieza = respuestas.filter((r) => r.body.apartadas?.length === 1);
+      expect(conPieza).toHaveLength(1);
+      expect(await prisma.reserva.count({ where: { productoId: comun.id, estado: "ACTIVA" } })).toBe(1);
+    });
+
+    it("respeta el máximo por persona y valida la lista", async () => {
+      const yo = otraPersona();
+      await reservar((await crearPieza()).codigo, yo).expect(201);
+      const seis = await Promise.all(Array.from({ length: 6 }, () => crearPieza()));
+      const r = await pedir(seis.map((p) => p.codigo), yo);
+      expect(r.status).toBe(429);
+      expect(r.body.mensaje).toMatch(/hasta 6 piezas/);
+      // No apartó ninguna a medias.
+      expect(await prisma.reserva.count({ where: { productoId: { in: seis.map((p) => p.id) } } })).toBe(0);
+
+      await pedir([]).expect(400);
+      await pedir(["A-1", "A-2", "A-3", "A-4", "A-5", "A-6", "A-7"]).expect(400);
+      await pedir(["no es un código"]).expect(400);
     });
   });
 

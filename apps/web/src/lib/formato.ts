@@ -61,3 +61,23 @@ const horaBogota = new Intl.DateTimeFormat("es-CO", { hour: "numeric", minute: "
 export function formatearHora(iso: string) {
   return horaBogota.format(new Date(iso));
 }
+
+/** Mensaje del carrito: todas las piezas en un solo WhatsApp. */
+export function mensajePedido(
+  piezas: { codigo: string; nombre: string; precio: number; categoria: { singular: string; articulo: string } }[],
+  { apartadas = false } = {},
+) {
+  const lineas = piezas.map(
+    (p) => `• ${p.categoria.articulo} ${p.categoria.singular} #${p.codigo} (${p.nombre}, ${formatearPrecio(p.precio)})`,
+  );
+  const total = piezas.reduce((s, p) => s + p.precio, 0);
+  const una = piezas.length === 1;
+  const cierre = apartadas
+    ? una
+      ? "Acabo de apartarla en la página."
+      : "Acabo de apartarlas en la página."
+    : una
+      ? "¿Sigue disponible?"
+      : "¿Siguen disponibles?";
+  return `Hola Auralight, quiero ${una ? "esta pieza" : `estas ${piezas.length} piezas`}:\n${lineas.join("\n")}\nTotal: ${formatearPrecio(total)}\n${cierre}`;
+}
