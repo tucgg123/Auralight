@@ -1,0 +1,38 @@
+# Cada hora revisa si hay piezas nuevas y, si ya toca, manda un solo correo con todas a quienes pidieron aviso.
+# La API decide cuándo: espera una hora desde la última pieza subida (para juntar varias en un correo)
+# y nunca más de un día. Si no hay nada nuevo, no envía nada.
+#
+# Usa los mismos secretos que el cron de reservas: API_URL y CRON_SECRET.
+name: Correo de piezas nuevas
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a la API
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::Faltan los secretos API_URL o CRON_SECRET; no se hace nada."
+            exit 0
+          fi
+          # Render (plan gratuito) puede tardar en despertar: hasta 3 intentos con espera.
+          for intento in 1 2 3; do
+            if curl --fail-with-body -sS --max-time 90 -X POST \
+                 -H "Authorization: Bearer $CRON_SECRET" \
+                 "${API_URL%/}/internal/novedades/enviar"; then
+              echo
+              exit 0
+            fi
+            echo "Intento $intento falló; reintentando en 20 s…"
+            sleep 20
+          done
+          exit 1
