@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Bell, Check } from "lucide-react";
 
@@ -80,7 +81,16 @@ export function SuscripcionAvisos({ api }: { api: string }) {
           {estado.mensaje}
         </p>
       )}
-      <p className="mt-2 text-xs text-humo">Un correo cuando subamos piezas nuevas. Te puedes dar de baja con un clic.</p>
+      <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs text-humo">
+        <input type="checkbox" name="autorizacion" required className="mt-0.5 size-4 shrink-0 accent-[var(--color-oro)]" />
+        <span>
+          Autorizo a Auralight a usar mi correo solo para avisarme de piezas nuevas, según la{" "}
+          <Link href="/privacidad" className="text-pavo-claro underline-offset-2 hover:underline">
+            política de tratamiento de datos
+          </Link>
+          . Me puedo dar de baja con un clic.
+        </span>
+      </label>
     </form>
   );
 }

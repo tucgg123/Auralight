@@ -4,6 +4,7 @@ import * as argon2 from "argon2";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { configurarApp } from "../src/configurar-app";
+import { AuthService } from "../src/modules/auth/auth.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 const ADMIN = { email: "admin@prueba.co", contrasena: "clave-segura-123" };
@@ -64,6 +65,29 @@ describe("API de Auralight (integración)", () => {
 
     it("no acepta un refresh token como token de acceso", async () => {
       await http().get("/auth/yo").set({ Authorization: `Bearer ${refresh}` }).expect(401);
+    });
+
+    it("bloquea un correo tras varios intentos fallidos, aunque la contraseña después sea la correcta", async () => {
+      // Se llama al servicio directo: por HTTP, el límite de 5 por minuto por IP saltaría antes.
+      const servicio = app.get(AuthService);
+      const correo = "otro-admin@prueba.co";
+      await prisma.admin.create({
+        data: { email: correo, nombre: "Otro", hashContrasena: await argon2.hash("clave-buena-123") },
+      });
+      for (let i = 0; i < 8; i++) {
+        await expect(servicio.login(correo, "mala-clave-123")).rejects.toMatchObject({ status: 401 });
+      }
+      await expect(servicio.login(correo, "clave-buena-123")).rejects.toMatchObject({ status: 429 });
+      // El bloqueo es por correo: el administrador principal sigue entrando.
+      await expect(servicio.login(ADMIN.email, ADMIN.contrasena)).resolves.toHaveProperty("accessToken");
+    });
+
+    it("responde con cabeceras de seguridad", async () => {
+      const r = await http().get("/salud");
+      expect(r.headers["x-content-type-options"]).toBe("nosniff");
+      expect(r.headers["x-frame-options"]).toBe("DENY");
+      expect(r.headers["content-security-policy"]).toMatch(/default-src 'none'/);
+      expect(r.headers["x-powered-by"]).toBeUndefined();
     });
   });
 

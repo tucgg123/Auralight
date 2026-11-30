@@ -1,8 +1,9 @@
-import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import { HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as argon2 from "argon2";
 import { ENTORNO, type Entorno } from "../../config/entorno";
 import { PrismaService } from "../../prisma/prisma.service";
+import { BloqueoLogin } from "./bloqueo-login";
 
 export interface PayloadAcceso {
   sub: string;
@@ -24,6 +25,8 @@ export const DURACION_REFRESH_SEG = 7 * 24 * 60 * 60;
 export class AuthService {
   /** Hash usado cuando el correo no existe, para que la respuesta tarde lo mismo y no revele qué correos existen. */
   private hashFalso?: Promise<string>;
+  /** Frena a quien prueba contraseñas contra un mismo correo (ver bloqueo-login.ts). */
+  private readonly bloqueo = new BloqueoLogin();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -32,11 +35,24 @@ export class AuthService {
   ) {}
 
   async login(email: string, contrasena: string) {
-    const admin = await this.prisma.admin.findUnique({ where: { email: email.toLowerCase().trim() } });
+    const correo = email.toLowerCase().trim();
+    const espera = this.bloqueo.esperaRestante(correo);
+    if (espera > 0) {
+      const minutos = Math.ceil(espera / 60_000);
+      throw new HttpException(
+        `Demasiados intentos fallidos. Espera ${minutos} ${minutos === 1 ? "minuto" : "minutos"} e intenta de nuevo.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const admin = await this.prisma.admin.findUnique({ where: { email: correo } });
     this.hashFalso ??= argon2.hash("correo-que-no-existe");
     const hash = admin?.hashContrasena ?? (await this.hashFalso);
     const valida = await argon2.verify(hash, contrasena).catch(() => false);
-    if (!admin || !valida) throw new UnauthorizedException("Correo o contraseña incorrectos.");
+    if (!admin || !valida) {
+      this.bloqueo.registrarFallo(correo);
+      throw new UnauthorizedException("Correo o contraseña incorrectos.");
+    }
+    this.bloqueo.registrarExito(correo);
     return this.emitirTokens(admin.id, admin.versionToken);
   }
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { sitio } from "@/lib/config";
 import { urlApiPublica } from "@/lib/datos";
+import { BotonPreferenciasPrivacidad } from "./AvisoPrivacidad";
 import { SuscripcionAvisos } from "./SuscripcionAvisos";
 import { enlaceWhatsApp } from "@/lib/formato";
 
@@ -44,6 +45,14 @@ export function Pie() {
           </a>
         </div>
       </div>
+      <nav
+        aria-label="Información legal"
+        className="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-5 gap-y-2 px-4 pb-4 text-xs"
+      >
+        <Link href="/terminos" className="text-marfil/80 hover:text-oro">Términos y condiciones</Link>
+        <Link href="/privacidad" className="text-marfil/80 hover:text-oro">Política de privacidad</Link>
+        <BotonPreferenciasPrivacidad />
+      </nav>
       <p className="pb-8 text-center text-xs text-humo/70">
         © {new Date().getFullYear()} Auralight. Hecho con dedicación en Colombia.
       </p>
