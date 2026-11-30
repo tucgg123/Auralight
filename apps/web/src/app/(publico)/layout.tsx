@@ -1,3 +1,4 @@
+import { AvisoApartadas } from "@/components/AvisoApartadas";
 import { AvisoDemo } from "@/components/AvisoDemo";
 import { DatosTienda } from "@/components/DatosEstructurados";
 import { Encabezado } from "@/components/Encabezado";
@@ -11,6 +12,7 @@ export default function LayoutPublico({ children }: { children: React.ReactNode 
       <Encabezado />
       <main>{children}</main>
       <Pie />
+      {usaApi && <AvisoApartadas />}
       <DatosTienda />
     </>
   );

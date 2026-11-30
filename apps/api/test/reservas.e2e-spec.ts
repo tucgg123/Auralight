@@ -339,6 +339,111 @@ describe("Reservas (integración)", () => {
     });
   });
 
+  describe("el cliente vuelve a su reserva (llave del navegador)", () => {
+    const mias = (llave: string) => http().post("/reservas/mias").set(otraPersona()).send({ llave });
+    const cancelar = (id: string, llave: string) => http().post("/reservas/cancelar").set(otraPersona()).send({ id, llave });
+
+    it("apartar entrega una llave; volver a apartar con ella devuelve la misma reserva, aunque cambie la conexión", async () => {
+      const pieza = await crearPieza();
+      const primera = await reservar(pieza.codigo).expect(201);
+      expect(primera.body.llave).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(primera.body.yaEraTuya).toBe(false);
+
+      // Otro celular/otra red, sin llave: está ocupada.
+      await reservar(pieza.codigo).expect(409);
+      // El mismo navegador (otra IP, como al pasar de wifi a datos): es suya, mismo id y misma hora.
+      const otraVez = await http().post("/reservas").set(otraPersona()).send({ codigo: pieza.codigo, llave: primera.body.llave }).expect(201);
+      expect(otraVez.body).toMatchObject({ id: primera.body.id, expiraEn: primera.body.expiraEn, yaEraTuya: true, llave: primera.body.llave });
+      expect(await prisma.reserva.count({ where: { productoId: pieza.id } })).toBe(1);
+    });
+
+    it("una llave que no es la suya no sirve para quedarse con la pieza", async () => {
+      const pieza = await crearPieza();
+      await reservar(pieza.codigo).expect(201);
+      const ajena = (await reservar((await crearPieza()).codigo).expect(201)).body.llave;
+      await http().post("/reservas").set(otraPersona()).send({ codigo: pieza.codigo, llave: ajena }).expect(409);
+      await http().post("/reservas").set(otraPersona()).send({ codigo: pieza.codigo, llave: "corta" }).expect(400);
+    });
+
+    it("lista las reservas de la llave, con su pieza, y no las de otras personas", async () => {
+      const a = await crearPieza("Anillo Luna", 25000);
+      const b = await crearPieza("Anillo Sol", 30000);
+      const r = await reservar(a.codigo).expect(201);
+      const llave = r.body.llave as string;
+      await http().post("/reservas").set(otraPersona()).send({ codigo: b.codigo, llave }).expect(201);
+      await reservar((await crearPieza()).codigo).expect(201); // de otra persona
+
+      const lista = await mias(llave).expect(200);
+      expect(lista.body.minutos).toBe(30);
+      expect(lista.body.reservas).toEqual([
+        expect.objectContaining({ codigo: a.codigo, nombre: "Anillo Luna", precio: 25000, estado: "ACTIVA", categoria: { singular: "anillo", articulo: "el" } }),
+        expect.objectContaining({ codigo: b.codigo, nombre: "Anillo Sol", estado: "ACTIVA" }),
+      ]);
+
+      // Vencida: ya no aparece. Confirmada por el panel: aparece, sin hora de vencimiento.
+      await vencer(a.id);
+      const idB = lista.body.reservas[1].id as string;
+      await http().patch(`/admin/reservas/${idB}`).set(auth()).send({ accion: "confirmar" }).expect(200);
+      const despues = await mias(llave).expect(200);
+      expect(despues.body.reservas).toEqual([expect.objectContaining({ codigo: b.codigo, estado: "CONFIRMADA", expiraEn: null })]);
+
+      await mias("no-es-una-llave").expect(400);
+      expect((await mias("x".repeat(43)).expect(200)).body.reservas).toEqual([]);
+    });
+
+    it("el cliente puede cancelar su reserva: la pieza vuelve al catálogo y cancelar dos veces no falla", async () => {
+      const pieza = await crearPieza();
+      const r = await reservar(pieza.codigo).expect(201);
+      const { id, llave } = r.body as { id: string; llave: string };
+
+      // Con otra llave no se puede, y no revela si la reserva existe.
+      const ajena = (await reservar((await crearPieza()).codigo).expect(201)).body.llave;
+      await cancelar(id, ajena).expect(404);
+
+      expect((await cancelar(id, llave).expect(200)).body).toEqual({ cancelada: true, estado: "CANCELADA" });
+      const p = await prisma.producto.findUniqueOrThrow({ where: { id: pieza.id } });
+      expect(p).toMatchObject({ estado: "DISPONIBLE", reservadoHasta: null });
+      expect((await cancelar(id, llave).expect(200)).body).toEqual({ cancelada: false, estado: "CANCELADA" });
+
+      // Ya libre, cualquiera puede apartarla.
+      await reservar(pieza.codigo).expect(201);
+    });
+
+    it("cancelar una reserva vieja nunca suelta la pieza que otra persona apartó después", async () => {
+      const pieza = await crearPieza();
+      const vieja = (await reservar(pieza.codigo).expect(201)).body as { id: string; llave: string };
+      await vencer(pieza.id);
+      await reservar(pieza.codigo).expect(201); // otra persona la aparta al vencer
+
+      expect((await cancelar(vieja.id, vieja.llave).expect(200)).body.cancelada).toBe(false);
+      expect((await prisma.producto.findUniqueOrThrow({ where: { id: pieza.id } })).estado).toBe("RESERVADA");
+    });
+
+    it("una reserva confirmada no la cancela el cliente desde la tienda", async () => {
+      const pieza = await crearPieza();
+      const r = (await reservar(pieza.codigo).expect(201)).body as { id: string; llave: string };
+      await http().patch(`/admin/reservas/${r.id}`).set(auth()).send({ accion: "confirmar" }).expect(200);
+      const res = await cancelar(r.id, r.llave).expect(409);
+      expect(res.body.mensaje).toMatch(/confirmada/);
+    });
+
+    it("el carrito usa la misma llave: lo que ya apartó con «Lo quiero» cuenta como suyo", async () => {
+      const a = await crearPieza();
+      const b = await crearPieza();
+      const r = (await reservar(a.codigo).expect(201)).body as { id: string; llave: string };
+      const pedido = await http()
+        .post("/reservas/pedido")
+        .set(otraPersona())
+        .send({ codigos: [a.codigo, b.codigo], llave: r.llave })
+        .expect(201);
+      expect(pedido.body.llave).toBe(r.llave);
+      expect(pedido.body.noDisponibles).toEqual([]);
+      expect(pedido.body.apartadas.map((x: { codigo: string }) => x.codigo)).toEqual([a.codigo, b.codigo]);
+      expect(pedido.body.apartadas[0].id).toBe(r.id);
+      expect((await mias(r.llave).expect(200)).body.reservas).toHaveLength(2);
+    });
+  });
+
   describe("ventas por canal y feria", () => {
     it("filtra por canal y feria, y resume los totales", async () => {
       await prisma.venta.deleteMany();

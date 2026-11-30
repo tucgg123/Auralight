@@ -6,8 +6,10 @@ import { Clock, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 import { useEstadosEnVivo, type EstadoEnVivo } from "@/lib/estado-en-vivo";
 import { enlaceWhatsApp, formatearHora, formatearPrecio, mensajePedido } from "@/lib/formato";
 import { useCarrito, useDeseos, type PiezaGuardada } from "@/lib/guardadas";
+import { guardarLlave, leerLlave, recordarReservas, useMisReservas } from "@/lib/mis-reservas";
 import { FotoPieza } from "./FotoPieza";
 import { IconoWhatsApp } from "./BotonWhatsApp";
+import { PiezasApartadas } from "./PiezasApartadas";
 
 /** Si la API (plan gratuito de Render) está dormida, no hacemos esperar más que esto. */
 const ESPERA_MAXIMA_MS = 15_000;
@@ -43,6 +45,7 @@ export function Carrito({ api }: { api: string | null }) {
     carrito.piezas.map((p) => p.codigo),
   );
   const [estado, setEstado] = useState<Estado>({ paso: "inicial" });
+  const mias = useMisReservas();
 
   // Despierta la API al abrir el carrito, para que el pedido sea rápido.
   useEffect(() => {
@@ -64,13 +67,14 @@ export function Carrito({ api }: { api: string | null }) {
       const res = await fetch(`${api}/reservas/pedido`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ codigos: pedibles.map((p) => p.codigo) }),
+        body: JSON.stringify({ codigos: pedibles.map((p) => p.codigo), llave: leerLlave() }),
         signal: AbortSignal.timeout(ESPERA_MAXIMA_MS),
       });
       const cuerpo = (await res.json().catch(() => ({}))) as {
         minutos?: number;
-        apartadas?: { codigo: string; expiraEn: string }[];
+        apartadas?: { id: string; codigo: string; expiraEn: string }[];
         noDisponibles?: NoDisponible[];
+        llave?: string;
         mensaje?: string;
       };
       if (res.status === 429 || res.status === 400) {
@@ -79,7 +83,9 @@ export function Carrito({ api }: { api: string | null }) {
       }
       if (!res.ok || !cuerpo.apartadas) throw new Error(`La API respondió ${res.status}`);
 
-      const codigosApartados = new Set(cuerpo.apartadas.map((a) => a.codigo));
+      guardarLlave(cuerpo.llave);
+      const porCodigo = new Map(cuerpo.apartadas.map((a) => [a.codigo, a]));
+      const codigosApartados = new Set(porCodigo.keys());
       const apartadas = pedibles.filter((p) => codigosApartados.has(p.codigo));
       const perdidas = pedibles.filter((p) => !codigosApartados.has(p.codigo));
       if (apartadas.length === 0) {
@@ -95,6 +101,21 @@ export function Carrito({ api }: { api: string | null }) {
       // La reserva que vence primero es la que manda.
       const hasta = cuerpo.apartadas.map((a) => a.expiraEn).sort()[0] ?? null;
       const enlace = enlaceWhatsApp(mensajePedido(apartadas, { apartadas: true }));
+      // Se recuerdan en el navegador: si el cliente se va sin escribir, al volver las encuentra como suyas.
+      recordarReservas(
+        apartadas.map((p) => {
+          const a = porCodigo.get(p.codigo)!;
+          return {
+            id: a.id,
+            codigo: p.codigo,
+            nombre: p.nombre,
+            precio: p.precio,
+            categoria: p.categoria,
+            estado: "ACTIVA" as const,
+            expiraEn: new Date(a.expiraEn).toISOString(),
+          };
+        }),
+      );
       setEstado({ paso: "listo", apartadas, perdidas, hasta, minutos: cuerpo.minutos ?? 30, enlace });
       carrito.quitarVarias(pedibles.map((p) => p.codigo));
       window.open(enlace, "_blank", "noopener");
@@ -134,6 +155,10 @@ export function Carrito({ api }: { api: string | null }) {
           <a href={estado.enlace} target="_blank" rel="noopener noreferrer" className={`${claseBoton} mt-4`}>
             <IconoWhatsApp className="h-5 w-5" /> Abrir WhatsApp
           </a>
+          <p className="mt-2 text-xs text-humo">
+            Si WhatsApp no se abrió solo, toca el botón. Si sales de la página, tus piezas apartadas te esperan aquí en el
+            carrito.
+          </p>
         </div>
         {estado.perdidas.length > 0 && (
           <div role="alert" className="rounded-2xl border border-zafiro/50 bg-zafiro/10 p-4 text-sm">
@@ -157,6 +182,7 @@ export function Carrito({ api }: { api: string | null }) {
   if (!carrito.listo) return <div className="mt-8 h-40 animate-pulse rounded-2xl bg-carbon" aria-hidden="true" />;
 
   if (carrito.piezas.length === 0) {
+    if (mias.length > 0) return <PiezasApartadas api={api} />;
     return (
       <div className="mt-8 rounded-2xl border border-borde bg-carbon p-8 text-center">
         <ShoppingBag size={32} className="mx-auto text-oro" aria-hidden="true" />
@@ -179,10 +205,13 @@ export function Carrito({ api }: { api: string | null }) {
   }
 
   return (
+    <>
+    <PiezasApartadas api={api} />
     <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
       <ul className="divide-y divide-borde rounded-2xl border border-borde bg-carbon">
         {carrito.piezas.map((p) => {
-          const aviso = textoEstado[estados[p.codigo] as EstadoEnVivo];
+          const esMia = mias.some((m) => m.codigo === p.codigo);
+          const aviso = esMia ? "Ya la tienes apartada tú" : textoEstado[estados[p.codigo] as EstadoEnVivo];
           const fuera = perdida(p.codigo);
           return (
             <li key={p.codigo} className="flex gap-4 p-4">
@@ -199,7 +228,7 @@ export function Carrito({ api }: { api: string | null }) {
                 <p className={fuera ? "mt-1 text-humo line-through" : "mt-1 font-display text-lg text-oro"}>
                   {formatearPrecio(p.precio)}
                 </p>
-                {aviso && <p className="mt-1 text-xs text-zafiro">{aviso}</p>}
+                {aviso && <p className={`mt-1 text-xs ${esMia ? "text-oro" : "text-zafiro"}`}>{aviso}</p>}
               </div>
               <button
                 type="button"
@@ -252,5 +281,6 @@ export function Carrito({ api }: { api: string | null }) {
         )}
       </aside>
     </div>
+    </>
   );
 }

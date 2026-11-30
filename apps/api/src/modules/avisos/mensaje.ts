@@ -51,6 +51,16 @@ export function mensajeReserva(piezas: PiezaAvisada[], minutos?: number): Conten
   };
 }
 
+/** El cliente canceló su reserva desde la tienda: la pieza volvió al catálogo. */
+export function mensajeCancelacion(pieza: PiezaAvisada): ContenidoAviso {
+  return {
+    titulo: `Reserva cancelada: ${pieza.nombre}`,
+    cuerpo: `${pieza.codigo} · El cliente la soltó desde la tienda. Ya está disponible de nuevo.`,
+    url: "/admin/reservas",
+    etiqueta: `cancelada-${pieza.codigo}`,
+  };
+}
+
 /** Nombre amable del dispositivo a partir del navegador, para la lista del panel. */
 export function nombreDispositivo(userAgent = "") {
   if (/iPhone/i.test(userAgent)) return "iPhone";
