@@ -3,7 +3,7 @@
 # y nunca más de un día. Si no hay nada nuevo, no envía nada.
 #
 # Usa los mismos secretos que el cron de reservas: API_URL y CRON_SECRET.
-name: Avisos de piezas nuevas
+name: Correo de piezas nuevas
 
 on:
   schedule:
@@ -28,7 +28,7 @@ jobs:
           for intento in 1 2 3; do
             if curl --fail-with-body -sS --max-time 90 -X POST \
                  -H "Authorization: Bearer $CRON_SECRET" \
-                 "${API_URL%/}/internal/avisos/enviar"; then
+                 "${API_URL%/}/internal/novedades/enviar"; then
               echo
               exit 0
             fi

@@ -19,7 +19,7 @@ describe("Avisos de piezas nuevas (integración)", () => {
 
   const http = () => request(app.getHttpServer());
   const persona = () => ({ "X-Forwarded-For": `10.9.0.${ip++}` });
-  const cron = (secreto = process.env.CRON_SECRET) => http().post("/internal/avisos/enviar").set({ Authorization: `Bearer ${secreto}` });
+  const cron = (secreto = process.env.CRON_SECRET) => http().post("/internal/novedades/enviar").set({ Authorization: `Bearer ${secreto}` });
 
   async function crearPieza(nombre: string) {
     const r = await http()
@@ -72,7 +72,7 @@ describe("Avisos de piezas nuevas (integración)", () => {
   });
 
   it("suscribirse manda un correo para confirmar, y no lo repite enseguida", async () => {
-    const r = await http().post("/avisos/suscribir").set(persona()).send({ email: "  Cliente@Correo.com " }).expect(200);
+    const r = await http().post("/novedades/suscribir").set(persona()).send({ email: "  Cliente@Correo.com " }).expect(200);
     expect(r.body.ok).toBe(true);
 
     const s = await prisma.suscriptor.findUniqueOrThrow({ where: { email: "cliente@correo.com" } });
@@ -83,19 +83,19 @@ describe("Avisos de piezas nuevas (integración)", () => {
     expect(correo.from).toBe("Auralight <avisos@auralight.test>");
     expect(correo.html).toContain(`https://tienda.test/avisos/confirmar?token=${s.token}`);
 
-    await http().post("/avisos/suscribir").set(persona()).send({ email: "cliente@correo.com" }).expect(200);
+    await http().post("/novedades/suscribir").set(persona()).send({ email: "cliente@correo.com" }).expect(200);
     expect(enviados).toHaveLength(1);
   });
 
   it("rechaza correos inválidos y enlaces falsos", async () => {
-    await http().post("/avisos/suscribir").set(persona()).send({ email: "no-es-correo" }).expect(400);
-    await http().post("/avisos/confirmar").send({ token: "x".repeat(32) }).expect(404);
-    await http().post("/avisos/confirmar").send({ token: "corto" }).expect(400);
+    await http().post("/novedades/suscribir").set(persona()).send({ email: "no-es-correo" }).expect(400);
+    await http().post("/novedades/confirmar").send({ token: "x".repeat(32) }).expect(404);
+    await http().post("/novedades/confirmar").send({ token: "corto" }).expect(400);
   });
 
   it("confirmar deja a la persona en la lista", async () => {
     const s = await prisma.suscriptor.findUniqueOrThrow({ where: { email: "cliente@correo.com" } });
-    const r = await http().post("/avisos/confirmar").send({ token: s.token }).expect(200);
+    const r = await http().post("/novedades/confirmar").send({ token: s.token }).expect(200);
     expect(r.body.email).toBe("cl•••@correo.com");
     expect((await prisma.suscriptor.findUniqueOrThrow({ where: { id: s.id } })).confirmadoEn).not.toBeNull();
   });
@@ -106,7 +106,7 @@ describe("Avisos de piezas nuevas (integración)", () => {
 
   it("espera a que se terminen de subir piezas y luego manda un solo correo con todas", async () => {
     // Alguien que no confirmó no recibe nada.
-    await http().post("/avisos/suscribir").set(persona()).send({ email: "sin-confirmar@correo.com" }).expect(200);
+    await http().post("/novedades/suscribir").set(persona()).send({ email: "sin-confirmar@correo.com" }).expect(200);
     enviados.length = 0;
 
     await crearPieza("Anillo Luna");
@@ -124,7 +124,7 @@ describe("Avisos de piezas nuevas (integración)", () => {
     expect(correo.to).toEqual(["cliente@correo.com"]);
     expect(correo.subject).toBe("Llegaron 2 piezas nuevas en Auralight");
     expect(correo.html).toContain("Anillo Luna");
-    expect(correo.headers["List-Unsubscribe"]).toMatch(/^<https:\/\/api\.tienda\.test\/avisos\/baja\?token=/);
+    expect(correo.headers["List-Unsubscribe"]).toMatch(/^<https:\/\/api\.tienda\.test\/novedades\/baja\?token=/);
     expect(correo.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
 
     // Las mismas piezas no se vuelven a anunciar.
@@ -157,21 +157,21 @@ describe("Avisos de piezas nuevas (integración)", () => {
   });
 
   it("el panel ve cuántas personas reciben avisos", async () => {
-    await http().get("/admin/avisos").expect(401);
-    const r = await http().get("/admin/avisos").set({ Authorization: `Bearer ${token}` }).expect(200);
+    await http().get("/admin/novedades").expect(401);
+    const r = await http().get("/admin/novedades").set({ Authorization: `Bearer ${token}` }).expect(200);
     expect(r.body).toEqual({ activo: true, suscriptores: 1, piezasPorAvisar: 0 });
   });
 
   it("darse de baja con un clic desde el correo (Gmail) y desde la página", async () => {
     const s = await prisma.suscriptor.findUniqueOrThrow({ where: { email: "cliente@correo.com" } });
     await http()
-      .post(`/avisos/baja?token=${s.token}`)
+      .post(`/novedades/baja?token=${s.token}`)
       .type("form")
       .send("List-Unsubscribe=One-Click")
       .expect(200);
     expect((await prisma.suscriptor.findUniqueOrThrow({ where: { id: s.id } })).bajaEn).not.toBeNull();
     // Repetir no falla.
-    await http().post("/avisos/baja").send({ token: s.token }).expect(200);
+    await http().post("/novedades/baja").send({ token: s.token }).expect(200);
 
     await crearPieza("Anillo Nadie");
     await envejecerPendientes();
@@ -182,7 +182,7 @@ describe("Avisos de piezas nuevas (integración)", () => {
 
   it("volver a suscribirse después de la baja pide confirmar otra vez", async () => {
     await prisma.suscriptor.updateMany({ data: { confirmacionEnviadaEn: null } });
-    await http().post("/avisos/suscribir").set(persona()).send({ email: "cliente@correo.com" }).expect(200);
+    await http().post("/novedades/suscribir").set(persona()).send({ email: "cliente@correo.com" }).expect(200);
     const s = await prisma.suscriptor.findUniqueOrThrow({ where: { email: "cliente@correo.com" } });
     expect(s.bajaEn).toBeNull();
     expect(s.confirmadoEn).toBeNull();

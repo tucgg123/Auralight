@@ -2,26 +2,26 @@ import { Body, Controller, Get, Headers, HttpCode, Post, Query, UseGuards } from
 import { ApiBearerAuth, ApiExcludeController, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { AdminGuard } from "../auth/admin.guard";
-import { AvisosService } from "./avisos.service";
-import { SuscribirDto, TokenDto } from "./dto/avisos.dto";
+import { NovedadesService } from "./novedades.service";
+import { SuscribirDto, TokenDto } from "./dto/novedades.dto";
 
 @ApiTags("público")
-@Controller("avisos")
-export class AvisosController {
-  constructor(private readonly avisos: AvisosService) {}
+@Controller("novedades")
+export class NovedadesController {
+  constructor(private readonly novedades: NovedadesService) {}
 
   /** «Avísame de piezas nuevas»: manda un correo para confirmar. Máximo 5 intentos cada 10 minutos por conexión. */
   @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
   @Post("suscribir")
   @HttpCode(200)
   suscribir(@Body() dto: SuscribirDto) {
-    return this.avisos.suscribir(dto.email);
+    return this.novedades.suscribir(dto.email);
   }
 
   @Post("confirmar")
   @HttpCode(200)
   confirmar(@Body() dto: TokenDto) {
-    return this.avisos.confirmar(dto.token);
+    return this.novedades.confirmar(dto.token);
   }
 
   /**
@@ -32,35 +32,35 @@ export class AvisosController {
   @HttpCode(200)
   baja(@Query("token") tokenUrl?: string, @Body() cuerpo?: Record<string, unknown>) {
     const token = typeof cuerpo?.token === "string" ? cuerpo.token : tokenUrl;
-    return this.avisos.darDeBaja(token);
+    return this.novedades.darDeBaja(token);
   }
 }
 
 @ApiTags("admin")
 @ApiBearerAuth()
 @UseGuards(AdminGuard)
-@Controller("admin/avisos")
-export class AdminAvisosController {
-  constructor(private readonly avisos: AvisosService) {}
+@Controller("admin/novedades")
+export class AdminNovedadesController {
+  constructor(private readonly novedades: NovedadesService) {}
 
   /** Cuántas personas reciben avisos y cuántas piezas esperan el próximo correo. */
   @Get()
   resumen() {
-    return this.avisos.resumen();
+    return this.novedades.resumen();
   }
 }
 
-/** Lo llama el cron de GitHub Actions cada hora (ver .github/workflows/avisos-piezas-nuevas.yml). */
+/** Lo llama el cron de GitHub Actions cada hora (ver .github/workflows/novedades-por-correo.yml). */
 @ApiExcludeController()
 @SkipThrottle()
-@Controller("internal/avisos")
-export class InternoAvisosController {
-  constructor(private readonly avisos: AvisosService) {}
+@Controller("internal/novedades")
+export class InternoNovedadesController {
+  constructor(private readonly novedades: NovedadesService) {}
 
   @Post("enviar")
   @HttpCode(200)
   enviar(@Headers("authorization") autorizacion?: string) {
-    this.avisos.verificarSecretoCron(autorizacion);
-    return this.avisos.enviarPiezasNuevas();
+    this.novedades.verificarSecretoCron(autorizacion);
+    return this.novedades.enviarPiezasNuevas();
   }
 }

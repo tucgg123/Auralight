@@ -1,5 +1,5 @@
 import { correoConfirmacion, correoPiezasNuevas, escapar, MAX_PIEZAS_EN_CORREO, tocaEnviar } from "./correo";
-import { ocultarEmail } from "./avisos.service";
+import { ocultarEmail } from "./novedades.service";
 
 const HORA = 60 * 60_000;
 const ahora = new Date("2026-12-01T15:00:00Z");

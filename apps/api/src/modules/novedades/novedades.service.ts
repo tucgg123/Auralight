@@ -15,8 +15,8 @@ const TOKEN_VALIDO = /^[A-Za-z0-9_-]{20,64}$/;
 export const MENSAJE_SUSCRIPCION = "¡Listo! Si es la primera vez, revisa tu correo y confirma para empezar a recibir avisos.";
 
 @Injectable()
-export class AvisosService {
-  private readonly logger = new Logger("Avisos");
+export class NovedadesService {
+  private readonly logger = new Logger("Novedades");
 
   constructor(
     private readonly prisma: PrismaService,
@@ -155,7 +155,7 @@ export class AvisosService {
     // Baja con un clic desde Gmail, Outlook, etc. (RFC 8058): va directo a la API.
     const api = this.entorno.apiUrlPublica;
     const cabeceras: Record<string, string> = api
-      ? { "List-Unsubscribe": `<${api}/avisos/baja?token=${s.token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+      ? { "List-Unsubscribe": `<${api}/novedades/baja?token=${s.token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
       : { "List-Unsubscribe": `<${enlaceBaja}>` };
     return { para: s.email, asunto: c.asunto, html: c.html, texto: c.texto, cabeceras };
   }

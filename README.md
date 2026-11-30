@@ -129,7 +129,7 @@ pnpm lint && pnpm typecheck
    Con Neon, usa la conexión directa (sin `-pooler` en el host) para que las migraciones funcionen.
 4. **Vercel:** en el proyecto web agrega `API_URL` con la dirección de Render y vuelve a desplegar.
 5. **Avisos de piezas nuevas (opcional):** en Resend verifica tu dominio, crea una API key y ponla en Render como
-   `RESEND_API_KEY`, junto con `AVISOS_REMITENTE`. El cron `.github/workflows/avisos-piezas-nuevas.yml` usa los
+   `RESEND_API_KEY`, junto con `AVISOS_REMITENTE`. El cron `.github/workflows/novedades-por-correo.yml` usa los
    mismos secretos `API_URL` y `CRON_SECRET` del de reservas. Cada hora revisa si hay piezas nuevas y, cuando lleva
    una hora sin subirse ninguna, manda un solo correo con todas a quienes confirmaron su suscripción.
 

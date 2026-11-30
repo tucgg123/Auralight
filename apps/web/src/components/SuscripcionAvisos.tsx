@@ -17,7 +17,7 @@ export function SuscripcionAvisos({ api }: { api: string }) {
     e.preventDefault();
     setEstado({ paso: "enviando" });
     try {
-      const res = await fetch(`${api}/avisos/suscribir`, {
+      const res = await fetch(`${api}/novedades/suscribir`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),

@@ -31,7 +31,7 @@ export function AccionAviso({ api, accion, token }: { api: string; accion: Accio
   async function ejecutar() {
     setEstado({ paso: "enviando" });
     try {
-      const res = await fetch(`${api}/avisos/${accion}`, {
+      const res = await fetch(`${api}/novedades/${accion}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
