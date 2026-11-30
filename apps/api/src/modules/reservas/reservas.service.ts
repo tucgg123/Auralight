@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ENTORNO, type Entorno } from "../../config/entorno";
+import { AvisosService } from "../avisos/avisos.service";
 import { CloudinaryService } from "../imagenes/cloudinary.service";
 import type { AccionReserva } from "./dto/reserva.dto";
 import { Rechazo, ReservasRepository, type ReservaCompleta } from "./reservas.repository";
@@ -27,6 +28,7 @@ export class ReservasService {
   constructor(
     private readonly repo: ReservasRepository,
     private readonly cloudinary: CloudinaryService,
+    private readonly avisos: AvisosService,
     @Inject(ENTORNO) private readonly entorno: Entorno,
   ) {}
 
@@ -53,6 +55,11 @@ export class ReservasService {
     const expiraEn = new Date(ahora.getTime() + this.entorno.reservaMinutos * MINUTO);
     try {
       const r = await this.repo.reservar(producto.id, ahora, expiraEn, ipHash);
+      // Aviso al celular del administrador. Va en segundo plano: no demora ni arriesga la reserva.
+      this.avisos.avisarReserva({
+        piezas: [{ codigo, nombre: producto.nombre, precio: producto.precio }],
+        minutos: this.entorno.reservaMinutos,
+      });
       return { id: r.id, codigo, expiraEn: r.expiraEn, minutos: this.entorno.reservaMinutos };
     } catch (e) {
       if (e instanceof Rechazo) throw new ConflictException("Esta pieza acaba de ser reservada.");

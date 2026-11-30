@@ -43,3 +43,9 @@ services:
       # El mismo valor va en el secreto CRON_SECRET del repositorio en GitHub (cron de liberar reservas).
       - key: CRON_SECRET
         sync: false
+      # Avisos al celular cuando entra una reserva (web push). Se generan una vez con:
+      #   pnpm --filter api exec web-push generate-vapid-keys
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false

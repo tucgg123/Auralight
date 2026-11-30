@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { apiAdmin, ErrorApi, type FirmaSubida, type PiezaAdmin } from "@/lib/admin/api";
 import {
@@ -324,4 +324,63 @@ export async function gestionarReserva(
           ? "Listo, le sumamos tiempo a la reserva."
           : "Reserva liberada: la pieza volvió a estar disponible.",
   };
+}
+
+// ---- Avisos al celular (web push) ----
+
+export interface SuscripcionNavegador {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** Registra este celular para recibir un aviso cada vez que entra una reserva. */
+export async function activarAvisos(s: SuscripcionNavegador): Promise<EstadoFormulario> {
+  try {
+    // La API usa el navegador para ponerle nombre al dispositivo («iPhone», «Celular Android»…).
+    const userAgent = (await headers()).get("user-agent") ?? "";
+    await apiAdmin("/admin/avisos/suscripciones", {
+      method: "POST",
+      body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys }),
+      headers: { "User-Agent": userAgent },
+    });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
+  revalidatePath("/admin/reservas");
+  return { ok: "Listo: este dispositivo te avisará cada reserva nueva." };
+}
+
+export async function desactivarAvisos(endpoint: string): Promise<EstadoFormulario> {
+  try {
+    await apiAdmin("/admin/avisos/suscripciones/quitar", { method: "POST", body: JSON.stringify({ endpoint }) });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
+  revalidatePath("/admin/reservas");
+  return { ok: "Este dispositivo ya no recibirá avisos." };
+}
+
+export async function quitarDispositivo(id: string): Promise<EstadoFormulario> {
+  try {
+    await apiAdmin(`/admin/avisos/suscripciones/${id}`, { method: "DELETE" });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
+  revalidatePath("/admin/reservas");
+  return { ok: "Dispositivo quitado." };
+}
+
+export async function probarAvisos(): Promise<EstadoFormulario> {
+  try {
+    const r = await apiAdmin<{ enviados: number }>("/admin/avisos/prueba", { method: "POST" });
+    return r.enviados > 0
+      ? { ok: "Aviso de prueba enviado. Debería llegarte en unos segundos." }
+      : { error: "No hay dispositivos con avisos activos." };
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
 }
