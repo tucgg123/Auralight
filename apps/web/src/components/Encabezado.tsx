@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import clsx from "clsx";
+import { IconosEncabezado } from "./IconosEncabezado";
 
 const enlaces = [
   { href: "/catalogo", texto: "Catálogo" },
@@ -40,15 +41,18 @@ export function Encabezado() {
           ))}
         </nav>
 
-        <button
-          type="button"
-          className="-mr-2 rounded-md p-2 text-marfil md:hidden"
-          aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
-          aria-expanded={abierto}
-          onClick={() => setAbierto((v) => !v)}
-        >
-          {abierto ? <X size={24} /> : <Menu size={24} />}
-        </button>
+        <div className="-mr-2 flex items-center gap-1 md:ml-6 md:mr-0">
+          <IconosEncabezado alNavegar={() => setAbierto(false)} />
+          <button
+            type="button"
+            className="rounded-md p-2 text-marfil md:hidden"
+            aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={abierto}
+            onClick={() => setAbierto((v) => !v)}
+          >
+            {abierto ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
       </div>
 
       {abierto && (

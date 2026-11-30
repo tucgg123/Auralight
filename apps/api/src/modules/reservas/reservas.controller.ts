@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Ip, Param, ParseUUIDPipe, Pat
 import { ApiBearerAuth, ApiExcludeController, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { AdminGuard } from "../auth/admin.guard";
-import { CrearReservaDto, GestionarReservaDto } from "./dto/reserva.dto";
+import { CrearPedidoDto, CrearReservaDto, GestionarReservaDto } from "./dto/reserva.dto";
 import { ReservasService } from "./reservas.service";
 
 @ApiTags("público")
@@ -18,6 +18,16 @@ export class ReservasController {
   @Post()
   crear(@Body() dto: CrearReservaDto, @Ip() ip: string) {
     return this.reservas.reservar(dto.codigo, ip);
+  }
+
+  /**
+   * Carrito: aparta varias piezas de una vez. Aparta las que sigan libres y devuelve aparte las
+   * que ya no lo están (vendidas, ocultas o apartadas por otra persona), para avisarle al cliente.
+   */
+  @Throttle({ default: { limit: 10, ttl: 10 * 60_000 } })
+  @Post("pedido")
+  pedido(@Body() dto: CrearPedidoDto, @Ip() ip: string) {
+    return this.reservas.reservarPedido(dto.codigos, ip);
   }
 }
 

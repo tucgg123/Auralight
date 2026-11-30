@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Clock, Gem, Truck } from "lucide-react";
+import { BotonCarrito } from "@/components/BotonCarrito";
+import { BotonDeseo } from "@/components/BotonDeseo";
 import { BotonReservar } from "@/components/BotonReservar";
 import { BotonWhatsApp } from "@/components/BotonWhatsApp";
 import { DatosPieza } from "@/components/DatosEstructurados";
@@ -9,6 +11,7 @@ import { GaleriaPieza } from "@/components/GaleriaPieza";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
 import { codigosParaPrerender, piezaPorCodigo, relacionadas, urlApiPublica } from "@/lib/datos";
+import { aGuardada } from "@/lib/pieza-guardada";
 import { textoPublico } from "@/lib/publico";
 import { enlaceWhatsApp, formatearHora, formatearPrecio, mensajeAvisar, mensajePieza } from "@/lib/formato";
 
@@ -98,6 +101,11 @@ export default async function DetallePieza({ params }: Props) {
                   enlaceApartada={enlaceWhatsApp(mensajePieza(pieza, { apartada: true }))}
                   enlaceAvisar={enlaceWhatsApp(mensajeAvisar(pieza))}
                 />
+                <div className="mt-5 flex flex-wrap items-start gap-3 border-t border-borde pt-5">
+                  <BotonCarrito pieza={aGuardada(pieza)} />
+                  <BotonDeseo pieza={aGuardada(pieza)} conTexto />
+                </div>
+                <p className="mt-2 text-xs text-humo">¿Te gustan varias? Agrégalas al carrito y pídelas todas en un solo mensaje.</p>
               </>
             )}
             {pieza.estado === "RESERVADA" && (
@@ -114,6 +122,7 @@ export default async function DetallePieza({ params }: Props) {
                 <BotonWhatsApp variante="secundario" className="mt-4" mensaje={mensajeAvisar(pieza)}>
                   Avísame si se libera
                 </BotonWhatsApp>
+                <BotonDeseo pieza={aGuardada(pieza)} conTexto className="mt-3" />
               </div>
             )}
             {pieza.estado === "VENDIDA" && (

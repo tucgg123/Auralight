@@ -68,3 +68,61 @@ test.describe("SEO", () => {
     expect(robots).toContain("Sitemap: ");
   });
 });
+
+test.describe("carrito y lista de deseos", () => {
+  test("guardar piezas, pasarlas al carrito y pedirlas todas en un solo WhatsApp", async ({ page }, info) => {
+    // Cada proyecto (celular / escritorio) usa piezas distintas: el pedido las deja apartadas.
+    const [a, b] = info.project.name === "celular" ? ["M-013", "R-007"] : ["M-012", "R-006"];
+    // WhatsApp se abre en otra pestaña: se anota la URL en vez de abrirla.
+    await page.addInitScript(() => {
+      const w = window as unknown as { abiertos: string[] };
+      w.abiertos = [];
+      window.open = (url?: string | URL) => {
+        w.abiertos.push(String(url));
+        return null;
+      };
+    });
+
+    // La lista de deseos funciona sin cuenta, también con una pieza apartada por otra persona.
+    await page.goto("/pieza/C-018");
+    await page.getByRole("button", { name: "Guardar para después" }).click();
+    await expect(page.getByRole("button", { name: "Guardada en tu lista" })).toBeVisible();
+    await page.goto("/catalogo");
+    await page.getByRole("button", { name: /Guardar .* en tu lista de deseos/ }).first().click();
+    await expect(page.getByRole("link", { name: "Lista de deseos (2)" })).toBeVisible();
+
+    // Dos piezas al carrito desde su página.
+    for (const codigo of [a, b]) {
+      await page.goto(`/pieza/${codigo}`);
+      await page.getByRole("button", { name: "Agregar al carrito" }).click();
+      await expect(page.getByRole("link", { name: /En tu carrito/ })).toBeVisible();
+    }
+    // Y la apartada, desde la lista de deseos.
+    await page.goto("/deseos");
+    await expect(page.getByText("Collar Luna")).toBeVisible();
+    await page.getByRole("button", { name: "Agregar Collar Luna al carrito" }).click();
+    await expect(page.getByRole("link", { name: "Carrito (3)" })).toBeVisible();
+
+    await page.goto("/carrito");
+    await expect(page.getByText("Alguien la está apartando")).toBeVisible();
+    await page.getByRole("button", { name: "Hacer el pedido" }).click();
+    await expect(page.getByText("¡Te apartamos las 2 piezas!")).toBeVisible();
+    await expect(page.getByText(/Una pieza ya no estaba disponible/)).toBeVisible();
+
+    const abiertos = await page.evaluate(() => (window as unknown as { abiertos: string[] }).abiertos);
+    expect(abiertos).toHaveLength(1);
+    const mensaje = decodeURIComponent(new URL(abiertos[0]).searchParams.get("text") ?? "");
+    expect(mensaje).toContain("quiero estas 2 piezas");
+    expect(mensaje).toContain(`#${a}`);
+    expect(mensaje).toContain(`#${b}`);
+    expect(mensaje).not.toContain("C-018");
+    expect(mensaje).toMatch(/Total: \$\s?\d/);
+    expect(mensaje).toContain("Acabo de apartarlas en la página.");
+
+    // El carrito queda vacío y las piezas pedidas aparecen apartadas en el sitio.
+    await expect(page.getByRole("link", { name: "Carrito", exact: true })).toBeVisible();
+    await page.goto(`/pieza/${a}`);
+    await page.reload();
+    await expect(page.getByText(/Alguien la está apartando|Lo quiero/)).toBeVisible();
+  });
+});
