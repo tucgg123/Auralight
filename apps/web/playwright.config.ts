@@ -22,6 +22,21 @@ export default defineConfig({
     baseURL: `http://localhost:${PUERTO_WEB}`,
     locale: "es-CO",
     trace: "retain-on-failure",
+    // El aviso de privacidad ya respondido, para que no tape botones. La prueba del aviso usa un navegador limpio.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${PUERTO_WEB}`,
+          localStorage: [
+            {
+              name: "auralight:privacidad",
+              value: JSON.stringify({ version: 1, funcionales: true, fecha: "2026-11-30T00:00:00.000Z" }),
+            },
+          ],
+        },
+      ],
+    },
   },
   projects: [
     // El sitio público se prueba en celular (de ahí llega la mayoría de clientes) y en escritorio.

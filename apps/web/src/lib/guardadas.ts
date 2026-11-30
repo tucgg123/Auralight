@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Carrito y lista de deseos del cliente. Se guardan en el navegador (localStorage), sin cuenta:
+ * Carrito y lista de deseos del cliente. Se guardan en el navegador (localStorage), sin cuenta,
+ * salvo que la persona lo desactive en «Preferencias de privacidad» (ver privacidad.ts):
  * si el cliente cambia de celular o borra los datos del navegador, se pierden, y está bien así.
  *
  * Se guarda una copia mínima de cada pieza (nombre, precio, foto) para mostrar las listas sin
@@ -9,6 +10,7 @@
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { MAX_CARRITO, MAX_DESEOS, type PiezaGuardada } from "./pieza-guardada";
+import { escucharPreferencia, recordarPermitido } from "./privacidad";
 
 export type { PiezaGuardada };
 
@@ -19,7 +21,22 @@ function crearLista(clave: string, maximo: number) {
   let crudoCache: string | null = null;
   let cache: PiezaGuardada[] = VACIA;
 
+  // Si la persona desactiva «recordar en este navegador», la lista sigue en memoria mientras la
+  // pestaña esté abierta; si lo vuelve a activar, lo que tenga en ese momento se guarda.
+  if (typeof window !== "undefined") {
+    escucharPreferencia((recordar) => {
+      if (!recordar) return;
+      crudoCache = JSON.stringify(cache);
+      try {
+        window.localStorage.setItem(clave, crudoCache);
+      } catch {
+        // Sin almacenamiento: se sigue en memoria.
+      }
+    });
+  }
+
   function leer(): PiezaGuardada[] {
+    if (!recordarPermitido()) return cache;
     let crudo: string | null = null;
     try {
       crudo = window.localStorage.getItem(clave);
@@ -43,7 +60,7 @@ function crearLista(clave: string, maximo: number) {
     cache = lista;
     crudoCache = JSON.stringify(lista);
     try {
-      window.localStorage.setItem(clave, crudoCache);
+      if (recordarPermitido()) window.localStorage.setItem(clave, crudoCache);
     } catch {
       // Sin almacenamiento: la lista vive mientras la pestaña esté abierta.
     }

@@ -18,6 +18,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url("/catalogo"), lastModified: ultima, changeFrequency: "daily", priority: 0.9 },
     { url: url("/vendidas"), changeFrequency: "weekly", priority: 0.5 },
     { url: url("/ferias"), changeFrequency: "weekly", priority: 0.6 },
+    { url: url("/terminos"), changeFrequency: "yearly", priority: 0.2 },
+    { url: url("/privacidad"), changeFrequency: "yearly", priority: 0.2 },
     ...publicas.map((p) => ({
       url: url(`/pieza/${p.codigo}`),
       lastModified: new Date(p.creadaEn),

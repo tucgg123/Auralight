@@ -126,3 +126,54 @@ test.describe("carrito y lista de deseos", () => {
     await expect(page.getByText(/Alguien la está apartando|Lo quiero/)).toBeVisible();
   });
 });
+
+test.describe("privacidad y textos legales", () => {
+  // Navegador limpio: sin la preferencia ya guardada.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("el aviso de privacidad sale una vez y permite no recordar el carrito", async ({ page }) => {
+    await page.goto("/pieza/A-041");
+    const aviso = page.getByRole("region", { name: "Aviso de privacidad" });
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toContainText("No usamos cookies de publicidad");
+
+    await aviso.getByRole("button", { name: "Solo lo necesario" }).click();
+    await expect(aviso).toHaveCount(0);
+
+    // La lista de deseos funciona en esta pestaña, pero no queda guardada en el navegador.
+    await page.getByRole("button", { name: "Guardar para después" }).click();
+    await expect(page.getByRole("button", { name: "Guardada en tu lista" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("auralight:deseos"))).toBeNull();
+
+    // Al recargar, el aviso no vuelve a salir y la lista empezó de cero.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Guardar para después" })).toBeVisible();
+    await expect(aviso).toHaveCount(0);
+
+    // Desde el pie se puede volver a activar.
+    await page.getByRole("button", { name: "Preferencias de privacidad" }).click();
+    await aviso.getByRole("checkbox").check();
+    await aviso.getByRole("button", { name: "Guardar preferencias" }).click();
+    await page.getByRole("button", { name: "Guardar para después" }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("auralight:deseos"))).toContain("A-041");
+  });
+
+  test("términos y política de privacidad están publicados y enlazados", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Aceptar", exact: true }).click();
+    await page.getByRole("link", { name: "Política de privacidad" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("tratamiento de datos personales");
+    await expect(page.getByText(/Ley\s+1581 de 2012/).first()).toBeVisible();
+
+    await page.goto("/terminos");
+    await expect(page.getByRole("heading", { name: "5. Derecho de retracto" })).toBeVisible();
+  });
+
+  test("el sitio responde con cabeceras de seguridad", async ({ request }) => {
+    const r = await request.get("/");
+    const h = r.headers();
+    expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["x-powered-by"]).toBeUndefined();
+  });
+});

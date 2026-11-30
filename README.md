@@ -30,7 +30,9 @@ Cliente ──► Next.js (Vercel) ──REST──► NestJS (Render) ──Pri
 |---|---|
 | Vender dos veces la misma pieza | Actualización condicional (`estado != VENDIDA`) en una transacción **y** `venta.producto_id` único en la base de datos. Probado con dos ventas simultáneas. |
 | Códigos legibles sin repetir (`A-042`) | Consecutivo por categoría incrementado de forma atómica dentro de la transacción que crea la pieza. |
-| Fuerza bruta en el login | Límite de 5 intentos por minuto, hash **argon2** y respuesta de igual duración exista o no el correo. |
+| Fuerza bruta en el login | Límite de 5 intentos por minuto por IP, bloqueo de 15 minutos por correo tras 8 fallos (el login llega desde las muchas IPs de Vercel), hash **argon2** y respuesta de igual duración exista o no el correo. |
+| Seguridad del navegador | CSP, HSTS, `X-Frame-Options`, `nosniff` y `Referrer-Policy` en la web (`next.config.ts`) y en la API (`cabeceras-seguridad.ts`). |
+| Privacidad (Ley 1581) | `/privacidad`, `/terminos`, casilla de autorización en la suscripción y aviso de almacenamiento: sin cookies en el sitio público; el carrito y la lista de deseos se pueden dejar de recordar. |
 | Cerrar sesión en todos lados | `versionToken` por administrador: al cerrar sesión, todos los refresh tokens anteriores dejan de servir. |
 | API gratuita que "se duerme" | El sitio público sirve páginas en caché (ISR); si la API no responde durante el build, el despliegue no se cae. |
 
@@ -117,6 +119,10 @@ pnpm lint && pnpm typecheck
 |---|---|
 | `API_URL` | Dirección de la API. Vacío = datos de ejemplo |
 | `NEXT_PUBLIC_WHATSAPP` | Número del negocio, con indicativo y sin `+` |
+| `NEXT_PUBLIC_LEGAL_RESPONSABLE` | Nombre de la persona o empresa responsable de los datos (sale en términos y privacidad) |
+| `NEXT_PUBLIC_LEGAL_DOCUMENTO` | Cédula o NIT del responsable (opcional) |
+| `NEXT_PUBLIC_LEGAL_DOMICILIO` | Ciudad o dirección de contacto |
+| `NEXT_PUBLIC_LEGAL_CORREO` | Correo para consultas y reclamos de datos personales |
 | `NEXT_PUBLIC_SITE_URL` | Opcional. En Vercel se detecta sola; úsala con un dominio propio |
 
 ## Despliegue

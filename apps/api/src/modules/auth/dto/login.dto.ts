@@ -4,6 +4,7 @@ import { IsEmail, IsString, MaxLength, MinLength } from "class-validator";
 export class LoginDto {
   @ApiProperty({ example: "admin@auralight.co" })
   @IsEmail({}, { message: "Escribe un correo válido." })
+  @MaxLength(254, { message: "Escribe un correo válido." })
   email: string;
 
   @ApiProperty()
@@ -16,5 +17,6 @@ export class LoginDto {
 export class RefreshDto {
   @ApiProperty()
   @IsString()
+  @MaxLength(2000)
   refreshToken: string;
 }
