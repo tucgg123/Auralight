@@ -119,11 +119,62 @@ test.describe("carrito y lista de deseos", () => {
     expect(mensaje).toMatch(/Total: \$\s?\d/);
     expect(mensaje).toContain("Acabo de apartarlas en la página.");
 
-    // El carrito queda vacío y las piezas pedidas aparecen apartadas en el sitio.
+    // El carrito queda vacío, pero si el cliente se va sin escribir, al volver encuentra sus piezas.
     await expect(page.getByRole("link", { name: "Carrito", exact: true })).toBeVisible();
+    await page.goto("/carrito");
+    await expect(page.getByRole("heading", { name: "Tienes 2 piezas apartadas" })).toBeVisible();
+    const reabrir = await page.getByRole("link", { name: "Escribir por WhatsApp" }).getAttribute("href");
+    expect(decodeURIComponent(new URL(reabrir!).searchParams.get("text") ?? "")).toContain(`#${a}`);
+    // En la página de la pieza la ve como suya, no como «alguien la está apartando».
     await page.goto(`/pieza/${a}`);
+    await expect(page.getByText("Esta pieza la tienes apartada tú")).toBeVisible();
+  });
+});
+
+test.describe("reserva a prueba de errores", () => {
+  test("aparta, se va sin escribir y vuelve: la ve como suya, puede escribir o soltarla", async ({ page, browser }, info) => {
+    const codigo = info.project.name === "celular" ? "C-021" : "C-020";
+    await page.addInitScript(() => {
+      const w = window as unknown as { abiertos: string[] };
+      w.abiertos = [];
+      window.open = (url?: string | URL) => {
+        w.abiertos.push(String(url));
+        return null;
+      };
+    });
+
+    await page.goto(`/pieza/${codigo}`);
+    await page.getByRole("button", { name: "Lo quiero" }).click();
+    await expect(page.getByText("¡Te la apartamos!")).toBeVisible({ timeout: 20_000 });
+
+    // Se va a ver otras piezas: un aviso le recuerda que la tiene apartada.
+    await page.goto("/catalogo");
+    await expect(page.getByRole("link", { name: /Tienes «.+» apartada hasta las/ })).toBeVisible();
+
+    // Vuelve a la pieza (o recarga): es suya, con WhatsApp a mano. Nada de «alguien la está apartando».
+    await page.goto(`/pieza/${codigo}`);
     await page.reload();
-    await expect(page.getByText(/Alguien la está apartando|Lo quiero/)).toBeVisible();
+    await expect(page.getByText("Esta pieza la tienes apartada tú")).toBeVisible();
+    await expect(page.getByText("Alguien la está apartando")).toHaveCount(0);
+    const enlace = await page.getByRole("link", { name: "Escribir por WhatsApp" }).getAttribute("href");
+    expect(decodeURIComponent(new URL(enlace!).searchParams.get("text") ?? "")).toContain("Acabo de apartar la pieza");
+
+    // Se arrepiente: la suelta (con confirmación) y la pieza queda libre otra vez.
+    await page.getByRole("button", { name: "Ya no la quiero, soltarla" }).click();
+    await page.getByRole("button", { name: "Sí, soltarla" }).click();
+    await expect(page.getByText("Listo, la soltamos.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Lo quiero" })).toBeVisible();
+
+    // Otra persona ya puede apartarla.
+    const otra = await browser.newContext();
+    const pagina = await otra.newPage();
+    await pagina.addInitScript(() => {
+      window.open = () => null;
+    });
+    await pagina.goto(`/pieza/${codigo}`);
+    await pagina.getByRole("button", { name: "Lo quiero" }).click();
+    await expect(pagina.getByText("¡Te la apartamos!")).toBeVisible({ timeout: 20_000 });
+    await otra.close();
   });
 });
 

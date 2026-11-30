@@ -50,11 +50,47 @@ export class ReservasRepository {
     });
   }
 
-  /** Reservas web activas de la misma persona, con su pieza (para no «chocar» con sus propias reservas). */
-  activasDe(ipHash: string, ahora: Date) {
+  /**
+   * Reservas web activas de la misma persona (por la llave de su navegador o por su conexión),
+   * para no «chocar» con sus propias reservas.
+   */
+  activasDe(ipHash: string, llaveHash: string | null, ahora: Date) {
     return this.prisma.reserva.findMany({
-      where: { ipHash, estado: "ACTIVA", expiraEn: { gt: ahora } },
-      select: { productoId: true, expiraEn: true },
+      where: {
+        OR: [{ ipHash }, ...(llaveHash ? [{ llaveHash }] : [])],
+        estado: "ACTIVA",
+        expiraEn: { gt: ahora },
+      },
+      select: { id: true, productoId: true, expiraEn: true },
+    });
+  }
+
+  /** La reserva activa de esta llave para una pieza, si la hay. */
+  activaDeLlave(productoId: string, llaveHash: string, ahora: Date) {
+    return this.prisma.reserva.findFirst({
+      where: { productoId, llaveHash, estado: "ACTIVA", expiraEn: { gt: ahora } },
+      select: { id: true, expiraEn: true },
+    });
+  }
+
+  /** Lo que el cliente ve como «tus piezas apartadas»: activas sin vencer y las ya confirmadas. */
+  vigentesDeLlave(llaveHash: string, ahora: Date) {
+    return this.prisma.reserva.findMany({
+      where: {
+        llaveHash,
+        OR: [{ estado: "ACTIVA", expiraEn: { gt: ahora } }, { estado: "CONFIRMADA" }],
+      },
+      orderBy: { creadaEn: "asc" },
+      include: {
+        producto: {
+          select: {
+            codigo: true,
+            nombre: true,
+            precio: true,
+            categoria: { select: { singular: true, articulo: true } },
+          },
+        },
+      },
     });
   }
 
@@ -68,7 +104,7 @@ export class ReservasRepository {
    * disponible o si su reserva ya venció. PostgreSQL bloquea la fila mientras tanto, así que
    * de dos peticiones simultáneas solo una cambia la fila; la otra ve count = 0.
    */
-  reservar(productoId: string, ahora: Date, expiraEn: Date, ipHash: string) {
+  reservar(productoId: string, ahora: Date, expiraEn: Date, ipHash: string, llaveHash: string) {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.producto.updateMany({
         where: {
@@ -84,7 +120,7 @@ export class ReservasRepository {
         where: { productoId, estado: "ACTIVA" },
         data: { estado: "VENCIDA" },
       });
-      return tx.reserva.create({ data: { productoId, expiraEn, ipHash } });
+      return tx.reserva.create({ data: { productoId, expiraEn, ipHash, llaveHash } });
     });
   }
 
@@ -111,15 +147,23 @@ export class ReservasRepository {
     });
   }
 
-  /** Cancela una reserva vigente y deja la pieza disponible. */
-  liberar(reserva: { id: string; productoId: string }) {
+  /**
+   * Cancela una reserva vigente y deja la pieza disponible. La pieza solo se libera si esta
+   * reserva sigue siendo la suya: cancelar una reserva vieja nunca suelta la de otra persona.
+   * `estados` limita qué reservas se pueden cancelar (el cliente solo cancela las activas).
+   */
+  liberar(reserva: { id: string; productoId: string }, estados: EstadoReserva[] = VIGENTES) {
     return this.prisma.$transaction(async (tx) => {
       await tx.producto.updateMany({
-        where: { id: reserva.productoId, estado: "RESERVADA" },
+        where: {
+          id: reserva.productoId,
+          estado: "RESERVADA",
+          reservas: { some: { id: reserva.id, estado: { in: estados } } },
+        },
         data: { estado: "DISPONIBLE", reservadoHasta: null },
       });
       const r = await tx.reserva.updateMany({
-        where: { id: reserva.id, estado: { in: VIGENTES } },
+        where: { id: reserva.id, estado: { in: estados } },
         data: { estado: "CANCELADA" },
       });
       if (r.count === 0) throw new Rechazo("no-vigente");

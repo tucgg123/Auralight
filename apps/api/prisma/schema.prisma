@@ -116,9 +116,12 @@ model Reserva {
   estado     EstadoReserva @default(ACTIVA)
   expiraEn   DateTime      @map("expira_en")
   ipHash     String?       @map("ip_hash")
+  /// Hash de la «llave» que guarda el navegador del cliente: con ella ve, reabre o cancela su reserva.
+  llaveHash  String?       @map("llave_hash")
   creadaEn   DateTime      @default(now()) @map("creada_en")
 
   @@index([productoId, estado])
+  @@index([llaveHash])
   @@map("reserva")
 }
 

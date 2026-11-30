@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   ConflictException,
   HttpException,
@@ -23,6 +23,12 @@ const MINUTO = 60_000;
 /** Las confirmadas no vencen, pero expira_en es obligatoria: se guarda una fecha de referencia. */
 const DIAS_RECORDATORIO_CONFIRMADA = 7;
 
+function iguales(a: string, b: string) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 @Injectable()
 export class ReservasService {
   constructor(
@@ -37,12 +43,33 @@ export class ReservasService {
     return createHmac("sha256", this.entorno.jwtAccessSecret).update(`reserva:${ip}`).digest("hex").slice(0, 32);
   }
 
+  /**
+   * La «llave» identifica al navegador del cliente sin cuenta ni datos personales: la API la crea
+   * al apartar, el navegador la guarda y la manda después para ver, reabrir o cancelar su reserva.
+   * En la base solo queda su hash, así que quien lea la base no puede usarla.
+   */
+  nuevaLlave() {
+    return randomBytes(32).toString("base64url");
+  }
+
+  hashLlave(llave: string) {
+    return createHmac("sha256", this.entorno.jwtAccessSecret).update(`llave:${llave}`).digest("hex");
+  }
+
   // ---- Público ----
 
-  async reservar(codigo: string, ip: string, ahora = new Date()) {
+  async reservar(codigo: string, ip: string, llave?: string, ahora = new Date()) {
     const producto = await this.repo.productoPorCodigo(codigo);
     if (!producto || producto.estado === "OCULTA") throw new NotFoundException("La pieza no existe.");
     if (producto.estado === "VENDIDA") throw new ConflictException("Esta pieza ya se vendió.");
+    const minutos = this.entorno.reservaMinutos;
+
+    // ¿Ya es tuya? (volviste a la pieza, recargaste o la página mostraba un estado viejo).
+    // Se devuelve la misma reserva, con su hora original, en vez de decir que está ocupada.
+    if (llave && producto.estado === "RESERVADA") {
+      const mia = await this.repo.activaDeLlave(producto.id, this.hashLlave(llave), ahora);
+      if (mia) return { id: mia.id, codigo, expiraEn: mia.expiraEn, minutos, llave, yaEraTuya: true };
+    }
 
     const ipHash = this.hashIp(ip);
     if ((await this.repo.contarActivasDe(ipHash, ahora)) >= MAX_RESERVAS_POR_PERSONA) {
@@ -52,15 +79,16 @@ export class ReservasService {
       );
     }
 
-    const expiraEn = new Date(ahora.getTime() + this.entorno.reservaMinutos * MINUTO);
+    const expiraEn = new Date(ahora.getTime() + minutos * MINUTO);
+    const llaveFinal = llave ?? this.nuevaLlave();
     try {
-      const r = await this.repo.reservar(producto.id, ahora, expiraEn, ipHash);
+      const r = await this.repo.reservar(producto.id, ahora, expiraEn, ipHash, this.hashLlave(llaveFinal));
       // Aviso al celular del administrador. Va en segundo plano: no demora ni arriesga la reserva.
       this.avisos.avisarReserva({
         piezas: [{ codigo, nombre: producto.nombre, precio: producto.precio }],
-        minutos: this.entorno.reservaMinutos,
+        minutos,
       });
-      return { id: r.id, codigo, expiraEn: r.expiraEn, minutos: this.entorno.reservaMinutos };
+      return { id: r.id, codigo, expiraEn: r.expiraEn, minutos, llave: llaveFinal, yaEraTuya: false };
     } catch (e) {
       if (e instanceof Rechazo) throw new ConflictException("Esta pieza acaba de ser reservada.");
       throw e;
@@ -72,11 +100,15 @@ export class ReservasService {
    * de «Lo quiero»), así una pieza que otra persona apartó primero no tumba el resto del pedido.
    * Las piezas que la misma persona ya tenía apartadas cuentan como apartadas.
    */
-  async reservarPedido(codigos: string[], ip: string, ahora = new Date()) {
+  async reservarPedido(codigos: string[], ip: string, llave?: string, ahora = new Date()) {
     const pedidos = [...new Set(codigos)];
     const productos = new Map((await this.repo.productosPorCodigos(pedidos)).map((p) => [p.codigo, p]));
     const ipHash = this.hashIp(ip);
-    const mias = new Map((await this.repo.activasDe(ipHash, ahora)).map((r) => [r.productoId, r.expiraEn]));
+    const llaveFinal = llave ?? this.nuevaLlave();
+    const llaveHash = this.hashLlave(llaveFinal);
+    const mias = new Map(
+      (await this.repo.activasDe(ipHash, llave ? llaveHash : null, ahora)).map((r) => [r.productoId, r]),
+    );
 
     const nuevas = pedidos.filter((c) => {
       const p = productos.get(c);
@@ -90,7 +122,7 @@ export class ReservasService {
     }
 
     const expiraEn = new Date(ahora.getTime() + this.entorno.reservaMinutos * MINUTO);
-    const apartadas: { codigo: string; nombre: string; precio: number; expiraEn: Date }[] = [];
+    const apartadas: { id: string; codigo: string; nombre: string; precio: number; expiraEn: Date }[] = [];
     const noDisponibles: { codigo: string; motivo: "no-existe" | "vendida" | "reservada" }[] = [];
 
     for (const codigo of pedidos) {
@@ -105,12 +137,12 @@ export class ReservasService {
       }
       const mia = mias.get(p.id);
       if (mia) {
-        apartadas.push({ codigo, nombre: p.nombre, precio: p.precio, expiraEn: mia });
+        apartadas.push({ id: mia.id, codigo, nombre: p.nombre, precio: p.precio, expiraEn: mia.expiraEn });
         continue;
       }
       try {
-        const r = await this.repo.reservar(p.id, ahora, expiraEn, ipHash);
-        apartadas.push({ codigo, nombre: p.nombre, precio: p.precio, expiraEn: r.expiraEn });
+        const r = await this.repo.reservar(p.id, ahora, expiraEn, ipHash, llaveHash);
+        apartadas.push({ id: r.id, codigo, nombre: p.nombre, precio: p.precio, expiraEn: r.expiraEn });
       } catch (e) {
         if (!(e instanceof Rechazo)) throw e;
         noDisponibles.push({ codigo, motivo: "reservada" });
@@ -122,7 +154,51 @@ export class ReservasService {
     if (apartadas.length) {
       this.avisos.avisarReserva({ piezas: apartadas.map(({ codigo, nombre, precio }) => ({ codigo, nombre, precio })), minutos });
     }
-    return { minutos, apartadas, noDisponibles };
+    return { minutos, apartadas, noDisponibles, llave: llaveFinal };
+  }
+
+  /** «Tus piezas apartadas»: lo que este navegador tiene apartado ahora (activas y confirmadas). */
+  async mias(llave: string, ahora = new Date()) {
+    const reservas = await this.repo.vigentesDeLlave(this.hashLlave(llave), ahora);
+    return {
+      minutos: this.entorno.reservaMinutos,
+      reservas: reservas.map((r) => ({
+        id: r.id,
+        estado: r.estado,
+        /** null si está confirmada: ya no vence. */
+        expiraEn: r.estado === "CONFIRMADA" ? null : r.expiraEn,
+        codigo: r.producto.codigo,
+        nombre: r.producto.nombre,
+        precio: r.producto.precio,
+        categoria: r.producto.categoria,
+      })),
+    };
+  }
+
+  /**
+   * El cliente cancela su propia reserva. Solo con la llave del navegador que la hizo, y solo si
+   * sigue activa: una confirmada ya se está coordinando por WhatsApp. Cancelar dos veces no falla.
+   */
+  async cancelar(id: string, llave: string, ahora = new Date()) {
+    const reserva = await this.repo.porId(id);
+    if (!reserva || !reserva.llaveHash || !iguales(reserva.llaveHash, this.hashLlave(llave))) {
+      throw new NotFoundException("No encontramos esa reserva.");
+    }
+    if (reserva.estado === "CONFIRMADA") {
+      throw new ConflictException("Esta reserva ya está confirmada. Escríbenos por WhatsApp si quieres cambiar algo.");
+    }
+    if (reserva.estado !== "ACTIVA") return { cancelada: false, estado: reserva.estado };
+    try {
+      await this.repo.liberar(reserva, ["ACTIVA"]);
+    } catch (e) {
+      if (e instanceof Rechazo) return { cancelada: false, estado: "VENCIDA" as const };
+      throw e;
+    }
+    // Si la reserva ya había vencido, no hace falta avisar: el panel ya no la esperaba.
+    if (reserva.expiraEn > ahora) {
+      this.avisos.avisarCancelacion({ codigo: reserva.producto.codigo, nombre: reserva.producto.nombre, precio: reserva.producto.precio });
+    }
+    return { cancelada: true, estado: "CANCELADA" as const };
   }
 
   // ---- Administración ----

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Ip, Param, ParseUUIDPipe, Pat
 import { ApiBearerAuth, ApiExcludeController, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { AdminGuard } from "../auth/admin.guard";
-import { CrearPedidoDto, CrearReservaDto, GestionarReservaDto } from "./dto/reserva.dto";
+import { CancelarReservaDto, CrearPedidoDto, CrearReservaDto, GestionarReservaDto, LlaveDto } from "./dto/reserva.dto";
 import { ReservasService } from "./reservas.service";
 
 @ApiTags("público")
@@ -17,7 +17,7 @@ export class ReservasController {
   @Throttle({ default: { limit: 10, ttl: 10 * 60_000 } })
   @Post()
   crear(@Body() dto: CrearReservaDto, @Ip() ip: string) {
-    return this.reservas.reservar(dto.codigo, ip);
+    return this.reservas.reservar(dto.codigo, ip, dto.llave);
   }
 
   /**
@@ -27,7 +27,26 @@ export class ReservasController {
   @Throttle({ default: { limit: 10, ttl: 10 * 60_000 } })
   @Post("pedido")
   pedido(@Body() dto: CrearPedidoDto, @Ip() ip: string) {
-    return this.reservas.reservarPedido(dto.codigos, ip);
+    return this.reservas.reservarPedido(dto.codigos, ip, dto.llave);
+  }
+
+  /**
+   * Las reservas de este navegador (por su llave). POST para que la llave no quede en la URL
+   * ni en los registros del servidor.
+   */
+  @Throttle({ default: { limit: 60, ttl: 10 * 60_000 } })
+  @Post("mias")
+  @HttpCode(200)
+  mias(@Body() dto: LlaveDto) {
+    return this.reservas.mias(dto.llave);
+  }
+
+  /** El cliente cancela su propia reserva antes de escribir por WhatsApp. */
+  @Throttle({ default: { limit: 20, ttl: 10 * 60_000 } })
+  @Post("cancelar")
+  @HttpCode(200)
+  cancelar(@Body() dto: CancelarReservaDto) {
+    return this.reservas.cancelar(dto.id, dto.llave);
   }
 }
 

@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, Clock, Gem, Truck } from "lucide-react";
 import { BotonCarrito } from "@/components/BotonCarrito";
 import { BotonDeseo } from "@/components/BotonDeseo";
-import { BotonReservar } from "@/components/BotonReservar";
 import { BotonWhatsApp } from "@/components/BotonWhatsApp";
 import { DatosPieza } from "@/components/DatosEstructurados";
 import { GaleriaPieza } from "@/components/GaleriaPieza";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
+import { ZonaReserva } from "@/components/ZonaReserva";
 import { codigosParaPrerender, piezaPorCodigo, relacionadas, urlApiPublica } from "@/lib/datos";
 import { aGuardada } from "@/lib/pieza-guardada";
 import { textoPublico } from "@/lib/publico";
@@ -92,38 +92,55 @@ export default async function DetallePieza({ params }: Props) {
           </dl>
 
           <div className="mt-8">
-            {pieza.estado === "DISPONIBLE" && (
-              <>
-                <BotonReservar
-                  api={urlApiPublica}
-                  codigo={pieza.codigo}
-                  enlace={enlaceWhatsApp(mensajePieza(pieza))}
-                  enlaceApartada={enlaceWhatsApp(mensajePieza(pieza, { apartada: true }))}
-                  enlaceAvisar={enlaceWhatsApp(mensajeAvisar(pieza))}
-                />
-                <div className="mt-5 flex flex-wrap items-start gap-3 border-t border-borde pt-5">
-                  <BotonCarrito pieza={aGuardada(pieza)} />
-                  <BotonDeseo pieza={aGuardada(pieza)} conTexto />
-                </div>
-                <p className="mt-2 text-xs text-humo">¿Te gustan varias? Agrégalas al carrito y pídelas todas en un solo mensaje.</p>
-              </>
-            )}
-            {pieza.estado === "RESERVADA" && (
-              <div className="rounded-2xl border border-zafiro/50 bg-zafiro/10 p-4">
-                <p className="flex items-center gap-2 font-medium text-marfil">
-                  <Clock size={18} aria-hidden="true" /> Alguien la está apartando
-                </p>
-                <p className="mt-1 text-sm text-humo">
-                  {pieza.reservadaHasta
-                    ? `Está apartada hasta las ${formatearHora(pieza.reservadaHasta)}. Si no se concreta, vuelve a estar disponible.`
-                    : "Si la reserva no se concreta, vuelve a estar disponible."}{" "}
-                  Puedes pedir que te avisemos.
-                </p>
-                <BotonWhatsApp variante="secundario" className="mt-4" mensaje={mensajeAvisar(pieza)}>
-                  Avísame si se libera
-                </BotonWhatsApp>
-                <BotonDeseo pieza={aGuardada(pieza)} conTexto className="mt-3" />
-              </div>
+            {(pieza.estado === "DISPONIBLE" || pieza.estado === "RESERVADA") && (
+              <ZonaReserva
+                api={urlApiPublica}
+                pieza={{ codigo: pieza.codigo, nombre: pieza.nombre, precio: pieza.precio, categoria: pieza.categoria }}
+                estado={pieza.estado}
+                enlace={enlaceWhatsApp(mensajePieza(pieza))}
+                enlaceApartada={enlaceWhatsApp(mensajePieza(pieza, { apartada: true }))}
+                enlaceAvisar={enlaceWhatsApp(mensajeAvisar(pieza))}
+                extras={
+                  <>
+                    <div className="mt-5 flex flex-wrap items-start gap-3 border-t border-borde pt-5">
+                      <BotonCarrito pieza={aGuardada(pieza)} />
+                      <BotonDeseo pieza={aGuardada(pieza)} conTexto />
+                    </div>
+                    <p className="mt-2 text-xs text-humo">
+                      ¿Te gustan varias? Agrégalas al carrito y pídelas todas en un solo mensaje.
+                    </p>
+                  </>
+                }
+                ocupada={
+                  <div className="rounded-2xl border border-zafiro/50 bg-zafiro/10 p-4">
+                    <p className="flex items-center gap-2 font-medium text-marfil">
+                      <Clock size={18} aria-hidden="true" /> Alguien la está apartando
+                    </p>
+                    <p className="mt-1 text-sm text-humo">
+                      {pieza.reservadaHasta
+                        ? `Está apartada hasta las ${formatearHora(pieza.reservadaHasta)}. Si no se concreta, vuelve a estar disponible.`
+                        : "Si la reserva no se concreta, vuelve a estar disponible."}{" "}
+                      Puedes pedir que te avisemos.
+                    </p>
+                    <BotonWhatsApp variante="secundario" className="mt-4" mensaje={mensajeAvisar(pieza)}>
+                      Avísame si se libera
+                    </BotonWhatsApp>
+                    <BotonDeseo pieza={aGuardada(pieza)} conTexto className="mt-3" />
+                    <p className="mt-4 text-xs text-humo">
+                      ¿La apartaste tú desde otro celular o navegador?{" "}
+                      <a
+                        href={enlaceWhatsApp(mensajePieza(pieza, { apartada: true }))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-oro underline"
+                      >
+                        Escríbenos por WhatsApp
+                      </a>{" "}
+                      y te la guardamos.
+                    </p>
+                  </div>
+                }
+              />
             )}
             {pieza.estado === "VENDIDA" && (
               <div className="rounded-2xl border border-borde bg-carbon p-4">

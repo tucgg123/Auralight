@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, ServiceUnavailableException } from "@nestjs
 import webpush from "web-push";
 import { ENTORNO, type Entorno } from "../../config/entorno";
 import { PrismaService } from "../../prisma/prisma.service";
-import { mensajeReserva, nombreDispositivo, type ContenidoAviso, type PiezaAvisada } from "./mensaje";
+import { mensajeCancelacion, mensajeReserva, nombreDispositivo, type ContenidoAviso, type PiezaAvisada } from "./mensaje";
 
 export interface DestinoPush {
   endpoint: string;
@@ -80,6 +80,14 @@ export class AvisosService {
     if (!this.activos || datos.piezas.length === 0) return;
     void this.enviarATodos(mensajeReserva(datos.piezas, datos.minutos)).catch((e: unknown) =>
       this.log.warn(`No se pudo avisar la reserva: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  }
+
+  /** Avisa que el cliente canceló su reserva desde la tienda: la pieza ya volvió al catálogo. */
+  avisarCancelacion(pieza: PiezaAvisada): void {
+    if (!this.activos) return;
+    void this.enviarATodos(mensajeCancelacion(pieza)).catch((e: unknown) =>
+      this.log.warn(`No se pudo avisar la cancelación: ${e instanceof Error ? e.message : String(e)}`),
     );
   }
 
