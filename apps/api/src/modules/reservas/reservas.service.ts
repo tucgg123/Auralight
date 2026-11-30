@@ -117,7 +117,12 @@ export class ReservasService {
       }
     }
 
-    return { minutos: this.entorno.reservaMinutos, apartadas, noDisponibles };
+    // Un solo aviso al celular por pedido, no uno por pieza.
+    const minutos = this.entorno.reservaMinutos;
+    if (apartadas.length) {
+      this.avisos.avisarReserva({ piezas: apartadas.map(({ codigo, nombre, precio }) => ({ codigo, nombre, precio })), minutos });
+    }
+    return { minutos, apartadas, noDisponibles };
   }
 
   // ---- Administración ----

@@ -103,6 +103,21 @@ describe("Avisos de reservas (integración)", () => {
     expect(enviados[0].contenido.url).toBe("/admin/reservas");
   });
 
+  it("un pedido del carrito manda un solo aviso con todas las piezas", async () => {
+    const crear = (nombre: string) =>
+      http().post("/admin/productos").set(auth()).send({ nombre, categoria: "anillos", material: "Plata", precio: 30000 }).expect(201);
+    const a = (await crear("Anillo sol")).body.codigo as string;
+    const b = (await crear("Anillo estrella")).body.codigo as string;
+
+
+    await http().post("/reservas/pedido").set({ "X-Forwarded-For": "10.9.0.2" }).send({ codigos: [a, b] }).expect(201);
+    await esperarEnvios(2);
+
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].contenido.cuerpo).toContain("Anillo sol, Anillo estrella");
+    expect(enviados[0].contenido.cuerpo).toContain("Total $");
+  });
+
   it("un aviso de prueba llega a todos los dispositivos y borra los que ya no existen", async () => {
     await http().post("/admin/avisos/suscripciones").set(auth()).send(suscripcion(2)).expect(201);
     muertos.add(suscripcion(2).endpoint);
