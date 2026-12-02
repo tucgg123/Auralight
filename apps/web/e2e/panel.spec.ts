@@ -88,6 +88,56 @@ test.describe("panel de administración", () => {
   });
 });
 
+test.describe("combos, promos y publicaciones", () => {
+  test("armar un combo en el panel y pedirlo desde la tienda", async ({ page }) => {
+    test.setTimeout(90_000);
+    await entrar(page);
+
+    await page.goto("/admin/promociones");
+    await esperarHidratacion(page);
+    // El primer bloque es el de crear; los de abajo son para editar los que ya existen.
+    const nuevo = page.locator("details").first();
+    await nuevo.getByLabel("Nombre").fill("Combo Prueba Gala");
+    await nuevo.getByLabel("Buscar pieza").fill("Punto de Luz");
+    await nuevo.getByRole("button", { name: /Collar Punto de Luz/ }).click();
+    await nuevo.getByLabel("Buscar pieza").fill("Argolla");
+    await nuevo.getByRole("button", { name: /Aretes Argolla Dorada/ }).click();
+    await expect(nuevo.getByText("Por separado suman")).toBeVisible();
+    await nuevo.getByLabel("Precio del combo").fill("45000");
+    await nuevo.getByRole("button", { name: "Crear combo" }).click();
+    await expect(page.locator("li summary", { hasText: "Combo Prueba Gala" })).toContainText("En la tienda", { timeout: 20_000 });
+
+    await page.goto("/promos");
+    const tarjeta = page.locator("article", { hasText: "Combo Prueba Gala" });
+    await expect(tarjeta).toBeVisible();
+    await expect(tarjeta.getByText("Ahorras")).toBeVisible();
+    const enlace = await tarjeta.getByRole("link", { name: "Quiero este combo" }).getAttribute("href");
+    const mensaje = decodeURIComponent(enlace!.split("text=")[1]);
+    expect(mensaje).toContain("Combo Prueba Gala");
+    expect(mensaje).toContain("#C-021");
+    expect(mensaje).toContain("#R-006");
+  });
+
+  test("hacer una publicación y leerla en la tienda", async ({ page }) => {
+    test.setTimeout(90_000);
+    await entrar(page);
+
+    await page.goto("/admin/publicaciones");
+    await esperarHidratacion(page);
+    const nueva = page.locator("details").first();
+    await nueva.getByLabel("Título").fill("Novedades de prueba E2E");
+    await nueva.getByRole("textbox", { name: /^Texto/ }).fill("Primer párrafo de la prueba.\n\nSegundo párrafo con más detalles.");
+    await nueva.getByRole("button", { name: "Crear publicación" }).click();
+    await expect(page.locator("li summary", { hasText: "Novedades de prueba E2E" })).toContainText("Publicada", { timeout: 20_000 });
+
+    await page.goto("/publicaciones");
+    await page.getByRole("link", { name: /Novedades de prueba E2E/ }).click();
+    await expect(page).toHaveURL(/\/publicaciones\/novedades-de-prueba-e2e$/);
+    await expect(page.getByRole("heading", { name: "Novedades de prueba E2E" })).toBeVisible();
+    await expect(page.getByText("Segundo párrafo con más detalles.")).toBeVisible();
+  });
+});
+
 test.describe("panel como app instalable", () => {
   test("el panel se puede instalar y la tienda no se toca", async ({ page, context }) => {
     // La tienda no trae el manifiesto de la app ni queda en manos del service worker.

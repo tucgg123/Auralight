@@ -5,7 +5,9 @@ import { ArrowRight, CalendarDays, Gem, MapPin, MessageCircle, Sparkles } from "
 import { BotonWhatsApp } from "@/components/BotonWhatsApp";
 import { ImagenPieza } from "@/components/ImagenPieza";
 import { TarjetaPieza } from "@/components/TarjetaPieza";
-import { categorias, feriasOrdenadas, novedades, piezasPublicas, piezasVendidas } from "@/lib/datos";
+import { TarjetaPromocion } from "@/components/TarjetaPromocion";
+import { TarjetaPublicacion } from "@/components/TarjetaPublicacion";
+import { categorias, feriasOrdenadas, novedades, piezasPublicas, piezasVendidas, promociones, publicaciones } from "@/lib/datos";
 import { sitio } from "@/lib/config";
 import { formaDeCategoria } from "@/lib/formas";
 import { formatearFecha } from "@/lib/formato";
@@ -25,12 +27,15 @@ const pasos = [
 ];
 
 export default async function Inicio() {
-  const [nuevas, { proximas }, todasVendidas, publicas, cats] = await Promise.all([
+  const [nuevas, { proximas }, todasVendidas, publicas, cats, promos, posts] = await Promise.all([
     novedades(4),
     feriasOrdenadas(),
     piezasVendidas(),
     piezasPublicas(),
     categorias(),
+    // Si la API todavía no tiene combos o publicaciones (despliegue a medias), el inicio no se cae.
+    promociones().catch(() => []),
+    publicaciones().catch(() => []),
   ]);
   const proxima = proximas[0];
   const vendidas = todasVendidas.slice(0, 4);
@@ -90,6 +95,26 @@ export default async function Inicio() {
           ))}
         </div>
       </section>
+
+      {/* Combos y promos */}
+      {promos.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-16">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.25em] text-pavo-claro">Juntas por menos</p>
+              <h2 className="mt-1 font-display text-2xl text-marfil sm:text-3xl">Combos y promos</h2>
+            </div>
+            <Link href="/promos" className="shrink-0 text-sm text-oro hover:underline">
+              Ver todas
+            </Link>
+          </div>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {promos.slice(0, 3).map((p) => (
+              <TarjetaPromocion key={p.id} promo={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Categorías */}
       <section className="mx-auto max-w-6xl px-4 pt-16">
@@ -152,6 +177,26 @@ export default async function Inicio() {
             <Link href="/ferias" className="shrink-0 text-sm font-medium text-pavo-claro hover:underline">
               Ver todas las ferias →
             </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Publicaciones */}
+      {posts.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-16">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.25em] text-pavo-claro">Lo último</p>
+              <h2 className="mt-1 font-display text-2xl text-marfil sm:text-3xl">Publicaciones</h2>
+            </div>
+            <Link href="/publicaciones" className="shrink-0 text-sm text-oro hover:underline">
+              Ver todas
+            </Link>
+          </div>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {posts.slice(0, 3).map((p) => (
+              <TarjetaPublicacion key={p.slug} publicacion={p} />
+            ))}
           </div>
         </section>
       )}

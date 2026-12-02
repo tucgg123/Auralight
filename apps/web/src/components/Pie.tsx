@@ -30,6 +30,8 @@ export function Pie() {
         </div>
         <nav className="flex flex-col gap-2 text-sm" aria-label="Pie de página">
           <Link href="/catalogo" className="text-marfil/80 hover:text-oro">Catálogo</Link>
+          <Link href="/promos" className="text-marfil/80 hover:text-oro">Combos y promos</Link>
+          <Link href="/publicaciones" className="text-marfil/80 hover:text-oro">Publicaciones</Link>
           <Link href="/vendidas" className="text-marfil/80 hover:text-oro">Piezas vendidas</Link>
           <Link href="/ferias" className="text-marfil/80 hover:text-oro">Próximas ferias</Link>
         </nav>

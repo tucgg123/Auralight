@@ -4,7 +4,7 @@ Tienda web de **piezas únicas** (anillos, manillas, collares, cadenas y aretes)
 Cada pieza existe una sola vez: cuando se vende, no vuelve. La compra se cierra por WhatsApp.
 
 - **Sitio público:** https://auralightt.vercel.app
-- **Panel de administración:** `/admin` (subir piezas con fotos desde el celular, registrar ventas, ferias y categorías)
+- **Panel de administración:** `/admin` (subir piezas con fotos desde el celular, registrar ventas, ferias, categorías, combos y promos, y publicaciones)
 - **API:** NestJS con documentación Swagger en `/docs`
 
 ## Arquitectura
@@ -33,6 +33,7 @@ Cliente ──► Next.js (Vercel) ──REST──► NestJS (Render) ──Pri
 | Fuerza bruta en el login | Límite de 5 intentos por minuto por IP, bloqueo de 15 minutos por correo tras 8 fallos (el login llega desde las muchas IPs de Vercel), hash **argon2** y respuesta de igual duración exista o no el correo. |
 | Seguridad del navegador | CSP, HSTS, `X-Frame-Options`, `nosniff` y `Referrer-Policy` en la web (`next.config.ts`) y en la API (`cabeceras-seguridad.ts`). |
 | Privacidad (Ley 1581) | `/privacidad`, `/terminos`, casilla de autorización en la suscripción y aviso de almacenamiento: sin cookies en el sitio público; el carrito y la lista de deseos se pueden dejar de recordar. |
+| Un combo con una pieza ya vendida | El combo se arma con piezas reales (`promocion_pieza`); la API solo lo muestra si todas siguen a la venta, así que se quita solo cuando una se vende. |
 | Cerrar sesión en todos lados | `versionToken` por administrador: al cerrar sesión, todos los refresh tokens anteriores dejan de servir. |
 | API gratuita que "se duerme" | El sitio público sirve páginas en caché (ISR); si la API no responde durante el build, el despliegue no se cae. |
 
@@ -53,12 +54,12 @@ Cliente ──► Next.js (Vercel) ──REST──► NestJS (Render) ──Pri
 ```
 apps/
   web/                         # Next.js
-    src/app/(publico)/         # Inicio, catálogo, pieza/[codigo], vendidas, ferias
+    src/app/(publico)/         # Inicio, catálogo, pieza/[codigo], vendidas, ferias, promos, publicaciones
     src/app/admin/             # Login y panel (piezas, ventas, ferias, categorías) + Server Actions
     src/lib/datos.ts           # Capa de datos: API o datos de ejemplo
     src/middleware.ts          # Protege /admin y renueva la sesión
   api/                         # NestJS
-    src/modules/               # auth, productos, ventas, ferias, imagenes, categorias, salud
+    src/modules/               # auth, productos, ventas, ferias, imagenes, categorias, promociones, publicaciones, salud
     prisma/                    # schema.prisma, migraciones y seed
     test/                      # Pruebas de integración
 docker-compose.yml             # PostgreSQL local

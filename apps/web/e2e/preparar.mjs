@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const API = join(dirname(fileURLToPath(import.meta.url)), "../../api");
 const BASE_DATOS = process.env.DATABASE_URL;
-const VACIAR = 'TRUNCATE "suscripcion_aviso","venta","reserva","imagen","producto","feria","categoria","admin" RESTART IDENTITY CASCADE;';
+const VACIAR = 'TRUNCATE "publicacion","promocion","suscripcion_aviso","venta","reserva","imagen","producto","feria","categoria","admin" RESTART IDENTITY CASCADE;';
 
 const nombre = new URL(BASE_DATOS).pathname;
 if (!/test|e2e/.test(nombre)) {

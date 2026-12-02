@@ -12,7 +12,7 @@ import {
   opcionesCookie,
   urlApi,
 } from "@/lib/admin/sesion";
-import { ETIQUETA_CATALOGO, ETIQUETA_FERIAS } from "@/lib/datos";
+import { ETIQUETA_CATALOGO, ETIQUETA_FERIAS, ETIQUETA_PROMOCIONES, ETIQUETA_PUBLICACIONES } from "@/lib/datos";
 
 export interface EstadoFormulario {
   error?: string;
@@ -300,6 +300,96 @@ export async function eliminarFeria(id: string): Promise<EstadoFormulario> {
   }
   refrescarFerias();
   return { ok: "Feria eliminada." };
+}
+
+// ---- Combos y promos ----
+
+function refrescarPromociones() {
+  revalidateTag(ETIQUETA_PROMOCIONES);
+  revalidatePath("/admin/promociones");
+}
+
+export async function guardarPromocion(_: EstadoFormulario, f: FormData): Promise<EstadoFormulario> {
+  const id = texto(f, "id");
+  const tipo = texto(f, "tipo") === "PROMO" ? "PROMO" : "COMBO";
+  const precio = texto(f, "precio").replace(/\D/g, "");
+  const datos = {
+    tipo,
+    titulo: texto(f, "titulo"),
+    descripcion: texto(f, "descripcion"),
+    precio: precio ? Number(precio) : null,
+    imagenPublicId: texto(f, "imagenPublicId") || null,
+    activa: f.get("activa") === "on",
+    venceEn: texto(f, "venceEn") || null,
+    // Una promo libre no lleva piezas: si se cambió de combo a promo, se le quitan.
+    piezas: tipo === "COMBO" ? (JSON.parse(texto(f, "piezas") || "[]") as string[]) : [],
+  };
+  try {
+    await apiAdmin(id ? `/admin/promociones/${id}` : "/admin/promociones", {
+      method: id ? "PATCH" : "POST",
+      body: JSON.stringify(datos),
+    });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return conValores(f, { error: mensaje(e) });
+  }
+  refrescarPromociones();
+  return id
+    ? conValores(f, { ok: "Cambios guardados." })
+    : { ok: tipo === "COMBO" ? "¡Combo creado! Ya se ve en la tienda." : "¡Promo creada! Ya se ve en la tienda." };
+}
+
+export async function eliminarPromocion(id: string): Promise<EstadoFormulario> {
+  try {
+    await apiAdmin(`/admin/promociones/${id}`, { method: "DELETE" });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
+  refrescarPromociones();
+  return { ok: "Eliminada." };
+}
+
+// ---- Publicaciones ----
+
+function refrescarPublicaciones() {
+  revalidateTag(ETIQUETA_PUBLICACIONES);
+  revalidatePath("/admin/publicaciones");
+}
+
+export async function guardarPublicacion(_: EstadoFormulario, f: FormData): Promise<EstadoFormulario> {
+  const id = texto(f, "id");
+  const publicada = f.get("publicada") === "on";
+  const datos = {
+    titulo: texto(f, "titulo"),
+    resumen: texto(f, "resumen"),
+    contenido: String(f.get("contenido") ?? "").trim(),
+    imagenPublicId: texto(f, "imagenPublicId") || null,
+    publicada,
+  };
+  try {
+    await apiAdmin(id ? `/admin/publicaciones/${id}` : "/admin/publicaciones", {
+      method: id ? "PATCH" : "POST",
+      body: JSON.stringify(datos),
+    });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return conValores(f, { error: mensaje(e) });
+  }
+  refrescarPublicaciones();
+  const ok = publicada ? "Publicada: ya se ve en la tienda." : "Guardada como borrador (no se ve en la tienda).";
+  return id ? conValores(f, { ok }) : { ok };
+}
+
+export async function eliminarPublicacion(id: string): Promise<EstadoFormulario> {
+  try {
+    await apiAdmin(`/admin/publicaciones/${id}`, { method: "DELETE" });
+  } catch (e) {
+    relanzarRedireccion(e);
+    return { error: mensaje(e) };
+  }
+  refrescarPublicaciones();
+  return { ok: "Publicación eliminada." };
 }
 
 // ---- Reservas ----

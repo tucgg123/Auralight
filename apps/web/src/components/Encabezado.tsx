@@ -10,6 +10,8 @@ import { IconosEncabezado } from "./IconosEncabezado";
 
 const enlaces = [
   { href: "/catalogo", texto: "Catálogo" },
+  { href: "/promos", texto: "Promos" },
+  { href: "/publicaciones", texto: "Publicaciones" },
   { href: "/vendidas", texto: "Vendidas" },
   { href: "/ferias", texto: "Ferias" },
 ];
@@ -26,7 +28,7 @@ export function Encabezado() {
           <span className="font-display text-xl tracking-[0.18em] texto-oro">AURALIGHT</span>
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Principal">
+        <nav className="hidden items-center gap-8 lg:flex" aria-label="Principal">
           {enlaces.map((e) => (
             <Link
               key={e.href}
@@ -41,11 +43,11 @@ export function Encabezado() {
           ))}
         </nav>
 
-        <div className="-mr-2 flex items-center gap-1 md:ml-6 md:mr-0">
+        <div className="-mr-2 flex items-center gap-1 lg:ml-6 lg:mr-0">
           <IconosEncabezado alNavegar={() => setAbierto(false)} />
           <button
             type="button"
-            className="rounded-md p-2 text-marfil md:hidden"
+            className="rounded-md p-2 text-marfil lg:hidden"
             aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
             aria-expanded={abierto}
             onClick={() => setAbierto((v) => !v)}
@@ -56,7 +58,7 @@ export function Encabezado() {
       </div>
 
       {abierto && (
-        <nav className="border-t border-borde bg-noche md:hidden" aria-label="Principal móvil">
+        <nav className="border-t border-borde bg-noche lg:hidden" aria-label="Principal móvil">
           {enlaces.map((e) => (
             <Link
               key={e.href}

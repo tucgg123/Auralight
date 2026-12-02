@@ -4,7 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { BarChart3, CalendarDays, Clock, Gem, MoreHorizontal, Plus, Receipt, Tags, type LucideIcon } from "lucide-react";
+import {
+  BadgePercent,
+  BarChart3,
+  CalendarDays,
+  Clock,
+  Gem,
+  MoreHorizontal,
+  Newspaper,
+  Plus,
+  Receipt,
+  Tags,
+  type LucideIcon,
+} from "lucide-react";
 
 interface Enlace {
   href: string;
@@ -21,6 +33,8 @@ const enlaces: Enlace[] = [
   { href: "/admin/reservas", texto: "Reservas", icono: Clock, movil: true },
   { href: "/admin/ventas", texto: "Ventas", icono: Receipt, movil: true },
   { href: "/admin/estadisticas", texto: "Estadísticas", icono: BarChart3 },
+  { href: "/admin/promociones", texto: "Promos", icono: BadgePercent },
+  { href: "/admin/publicaciones", texto: "Publicaciones", icono: Newspaper },
   { href: "/admin/categorias", texto: "Categorías", icono: Tags },
   { href: "/admin/ferias", texto: "Ferias", icono: CalendarDays },
 ];
@@ -35,7 +49,7 @@ function useActivo() {
 export function NavAdmin() {
   const activo = useActivo();
   return (
-    <nav className="hidden items-center gap-6 md:flex" aria-label="Panel">
+    <nav className="hidden items-center gap-5 lg:flex" aria-label="Panel">
       {enlaces.map((e) => (
         <Link
           key={e.href}
@@ -75,7 +89,7 @@ export function NavAdminMovil() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 grid border-t border-borde bg-noche/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid border-t border-borde bg-noche/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       style={{ gridTemplateColumns: `repeat(${principales.length + 1}, minmax(0, 1fr))` }}
       aria-label="Panel móvil"
     >
