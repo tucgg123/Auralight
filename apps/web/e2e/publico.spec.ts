@@ -118,6 +118,12 @@ test.describe("carrito y lista de deseos", () => {
     expect(mensaje).not.toContain("C-018");
     expect(mensaje).toMatch(/Total: \$\s?\d/);
     expect(mensaje).toContain("Acabo de apartarlas en la página.");
+    // Las fotos van en un enlace al pedido (WhatsApp no deja adjuntar fotos desde la web).
+    const fotos = mensaje.match(/https?:\/\/\S+\/pedido\/\S+/)?.[0];
+    expect(fotos).toBeTruthy();
+    await page.goto(new URL(fotos!).pathname);
+    await expect(page.getByRole("heading", { name: "Pedido de 2 piezas" })).toBeVisible();
+    await expect(page.getByText(`#${a}`)).toBeVisible();
 
     // El carrito queda vacío, pero si el cliente se va sin escribir, al volver encuentra sus piezas.
     await expect(page.getByRole("link", { name: "Carrito", exact: true })).toBeVisible();
