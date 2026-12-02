@@ -79,5 +79,30 @@ export function mensajePedido(
     : una
       ? "¿Sigue disponible?"
       : "¿Siguen disponibles?";
-  return `Hola Auralight, quiero ${una ? "esta pieza" : `estas ${piezas.length} piezas`}:\n${lineas.join("\n")}\nTotal: ${formatearPrecio(total)}\n${cierre}`;
+  return `Hola Auralight, quiero ${una ? "esta pieza" : `estas ${piezas.length} piezas`}:\n${lineas.join("\n")}\nTotal: ${formatearPrecio(total)}\n${cierre}\n${enlaceFotosPedido(piezas.map((p) => p.codigo))}`;
+}
+
+/** Separador de códigos en la dirección del pedido. Los códigos («AN-12») nunca llevan «_». */
+export const SEPARADOR_PEDIDO = "_";
+
+/** Máximo de piezas que muestra la página del pedido (el carrito nunca debería pasar de esto). */
+export const MAX_PIEZAS_PEDIDO = 12;
+
+/**
+ * Enlace con las fotos del pedido. WhatsApp no deja adjuntar fotos desde un enlace, pero sí muestra
+ * la vista previa del primer enlace del mensaje: con una pieza es la página de la pieza (su foto);
+ * con varias, la página del pedido, cuya vista previa junta las fotos de todas.
+ */
+export function enlaceFotosPedido(codigos: string[]) {
+  if (codigos.length === 1) return `${sitio.url}/pieza/${codigos[0]}`;
+  return `${sitio.url}/pedido/${codigos.slice(0, MAX_PIEZAS_PEDIDO).join(SEPARADOR_PEDIDO)}`;
+}
+
+/** Códigos válidos y sin repetir a partir del segmento de la dirección del pedido. */
+export function codigosDePedido(segmento: string) {
+  const codigos = decodeURIComponent(segmento)
+    .split(SEPARADOR_PEDIDO)
+    .map((c) => c.trim().toUpperCase())
+    .filter((c) => /^[A-Z]{1,3}-\d{1,5}$/.test(c));
+  return [...new Set(codigos)].slice(0, MAX_PIEZAS_PEDIDO);
 }
