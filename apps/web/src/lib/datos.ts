@@ -7,12 +7,14 @@
  * Las páginas solo usan estas funciones; no saben de dónde vienen los datos.
  */
 import "server-only";
-import { categoriasEjemplo, feriasEjemplo, piezasEjemplo } from "@/data/ejemplos";
+import { categoriasEjemplo, feriasEjemplo, piezasEjemplo, promocionesEjemplo, publicacionesEjemplo } from "@/data/ejemplos";
 import { acentoDeCodigo } from "./formas";
-import type { Categoria, EstadoPieza, Feria, Pieza, Publico } from "./tipos";
+import type { Categoria, EstadoPieza, Feria, Pieza, PiezaDeCombo, Promocion, Publicacion, Publico } from "./tipos";
 
 export const ETIQUETA_CATALOGO = "catalogo";
 export const ETIQUETA_FERIAS = "ferias";
+export const ETIQUETA_PROMOCIONES = "promociones";
+export const ETIQUETA_PUBLICACIONES = "publicaciones";
 
 const API_URL = process.env.API_URL?.replace(/\/$/, "");
 export const usaApi = Boolean(API_URL);
@@ -36,10 +38,10 @@ interface PiezaApi {
 
 const enBuild = process.env.NEXT_PHASE === "phase-production-build";
 
-async function api<T>(ruta: string, etiqueta: string): Promise<T | null> {
+async function api<T>(ruta: string, etiqueta: string | string[]): Promise<T | null> {
   try {
     const res = await fetch(`${API_URL}${ruta}`, {
-      next: { revalidate: 60, tags: [etiqueta] },
+      next: { revalidate: 60, tags: Array.isArray(etiqueta) ? etiqueta : [etiqueta] },
       signal: AbortSignal.timeout(enBuild ? 90_000 : 20_000),
     });
     if (res.status === 404) return null;
@@ -142,4 +144,39 @@ export async function feriasOrdenadas(): Promise<{ proximas: Feria[]; pasadas: F
 
 function hoyEnColombia() {
   return new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// ---- Combos, promos y publicaciones ----
+
+interface PromocionApi extends Omit<Promocion, "piezas" | "venceEn"> {
+  venceEn: string | null;
+  piezas: Omit<PiezaDeCombo, "acento">[];
+}
+
+/** Combos y promos vigentes. Las piezas vendidas sacan su combo de la lista, por eso también depende del catálogo. */
+export async function promociones(): Promise<Promocion[]> {
+  if (!API_URL) return promocionesEjemplo.filter((p) => !p.venceEn || p.venceEn >= hoyEnColombia());
+  const lista = (await api<PromocionApi[]>("/promociones", [ETIQUETA_PROMOCIONES, ETIQUETA_CATALOGO])) ?? [];
+  return lista.map((p) => ({
+    id: p.id,
+    tipo: p.tipo,
+    titulo: p.titulo,
+    descripcion: p.descripcion,
+    precio: p.precio,
+    precioNormal: p.precioNormal,
+    imagen: p.imagen,
+    venceEn: p.venceEn,
+    piezas: p.piezas.map((x) => ({ ...x, acento: acentoDeCodigo(x.codigo) })),
+  }));
+}
+
+export async function publicaciones(): Promise<Publicacion[]> {
+  if (!API_URL) return [...publicacionesEjemplo].sort((a, b) => b.publicadaEn.localeCompare(a.publicadaEn));
+  return (await api<Publicacion[]>("/publicaciones", ETIQUETA_PUBLICACIONES)) ?? [];
+}
+
+export async function publicacionPorSlug(slug: string): Promise<Publicacion | null> {
+  if (!/^[a-z0-9-]{1,100}$/.test(slug)) return null;
+  if (!API_URL) return publicacionesEjemplo.find((p) => p.slug === slug) ?? null;
+  return api<Publicacion>(`/publicaciones/${slug}`, ETIQUETA_PUBLICACIONES);
 }

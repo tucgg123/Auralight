@@ -93,6 +93,7 @@ model Producto {
   imagenes       Imagen[]
   reservas       Reserva[]
   venta          Venta?
+  promociones    PromocionPieza[]
 
   @@index([estado, creadoEn])
   @@map("producto")
@@ -183,4 +184,63 @@ model SuscripcionAviso {
   ultimoAviso DateTime? @map("ultimo_aviso")
 
   @@map("suscripcion_aviso")
+}
+
+enum TipoPromocion {
+  /// Varias piezas juntas por un precio especial.
+  COMBO
+  /// Una oferta libre: descuento, 2x1, envío gratis…
+  PROMO
+}
+
+/// Combos de accesorios y promociones que se muestran en /promos.
+model Promocion {
+  id             String           @id @default(uuid()) @db.Uuid
+  tipo           TipoPromocion    @default(COMBO)
+  titulo         String
+  descripcion    String           @default("")
+  /// Precio del combo o de la promo en pesos. null = la promo no tiene un precio fijo (ej. «10 % en aretes»).
+  precio         Int?
+  /// Foto propia (public_id de Cloudinary). Sin foto, se muestran las fotos de las piezas del combo.
+  imagenPublicId String?          @map("imagen_public_id")
+  activa         Boolean          @default(true)
+  /// Último día en que se muestra. null = no vence.
+  venceEn        DateTime?        @map("vence_en") @db.Date
+  creadaEn       DateTime         @default(now()) @map("creada_en")
+  actualizadaEn  DateTime         @updatedAt @map("actualizada_en")
+  piezas         PromocionPieza[]
+
+  @@index([activa, venceEn])
+  @@map("promocion")
+}
+
+model PromocionPieza {
+  promocionId String    @map("promocion_id") @db.Uuid
+  promocion   Promocion @relation(fields: [promocionId], references: [id], onDelete: Cascade)
+  productoId  String    @map("producto_id") @db.Uuid
+  producto    Producto  @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  orden       Int       @default(0)
+
+  @@id([promocionId, productoId])
+  @@index([productoId])
+  @@map("promocion_pieza")
+}
+
+/// Publicaciones de la tienda (novedades, consejos, historias), en /publicaciones.
+model Publicacion {
+  id             String    @id @default(uuid()) @db.Uuid
+  titulo         String
+  /// Va en la URL y no cambia después, así los enlaces compartidos siguen sirviendo.
+  slug           String    @unique
+  /// Texto corto para la tarjeta y la vista previa al compartir.
+  resumen        String    @default("")
+  contenido      String
+  imagenPublicId String?   @map("imagen_public_id")
+  publicada      Boolean   @default(false)
+  publicadaEn    DateTime? @map("publicada_en")
+  creadaEn       DateTime  @default(now()) @map("creada_en")
+  actualizadaEn  DateTime  @updatedAt @map("actualizada_en")
+
+  @@index([publicada, publicadaEn])
+  @@map("publicacion")
 }

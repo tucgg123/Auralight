@@ -21,7 +21,7 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="min-h-dvh pb-24 md:pb-10">
+    <div className="min-h-dvh pb-24 lg:pb-10">
       <header className="sticky top-0 z-30 border-b border-borde bg-noche/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
           <Link href="/admin/piezas" className="flex items-center gap-2">

@@ -131,3 +131,41 @@ export interface EstadoAvisos {
   clavePublica: string | null;
   dispositivos: { id: string; dispositivo: string; creadaEn: string; ultimoAviso: string | null }[];
 }
+
+export interface PromocionAdmin {
+  id: string;
+  tipo: "COMBO" | "PROMO";
+  titulo: string;
+  descripcion: string;
+  precio: number | null;
+  precioNormal: number | null;
+  imagenPublicId: string | null;
+  imagen: string | null;
+  activa: boolean;
+  venceEn: string | null;
+  creadaEn: string;
+  piezas: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    precio: number;
+    estado: EstadoPieza;
+    foto: string | null;
+  }[];
+  /** false si está pausada, vencida o alguna pieza ya no está a la venta. */
+  vigente: boolean;
+}
+
+export interface PublicacionAdmin {
+  id: string;
+  slug: string;
+  titulo: string;
+  resumen: string;
+  contenido: string;
+  imagen: string | null;
+  imagenPublicId: string | null;
+  publicada: boolean;
+  publicadaEn: string | null;
+  creadaEn: string;
+  actualizadaEn: string;
+}

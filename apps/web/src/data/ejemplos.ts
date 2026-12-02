@@ -3,7 +3,7 @@
  * por ejemplo en la demo o al trabajar solo en el diseño.
  */
 import { acentoDeCodigo } from "@/lib/formas";
-import type { Acento, Categoria, Feria, Pieza } from "@/lib/tipos";
+import type { Acento, Categoria, Feria, Pieza, Promocion, Publicacion } from "@/lib/tipos";
 
 export const categoriasEjemplo: Categoria[] = [
   { slug: "anillos", nombre: "Anillos", singular: "anillo", articulo: "el" },
@@ -250,3 +250,85 @@ export const piezasEjemplo: Pieza[] = piezasCrudas.map((p) => ({
   imagenes: [],
   acento: p.acento ?? acentoDeCodigo(p.codigo),
 }));
+
+function piezasDeCombo(...codigos: string[]) {
+  return codigos.map((codigo) => {
+    const p = piezasEjemplo.find((x) => x.codigo === codigo)!;
+    return {
+      codigo: p.codigo,
+      nombre: p.nombre,
+      precio: p.precio,
+      estado: p.estado,
+      categoria: p.categoria,
+      foto: p.imagenes[0] ?? null,
+      acento: p.acento,
+    };
+  });
+}
+
+const promocionesCrudas: Promocion[] = [
+  {
+    id: "combo-punto-de-luz",
+    tipo: "COMBO",
+    titulo: "Combo Punto de Luz",
+    descripcion: "Collar y aretes que combinan, juntos con descuento. Perfecto para regalar en diciembre.",
+    precio: 48000,
+    precioNormal: null,
+    imagen: null,
+    venceEn: null,
+    piezas: piezasDeCombo("C-021", "R-006"),
+    ejemplo: true,
+  },
+  {
+    id: "combo-manillas",
+    tipo: "COMBO",
+    titulo: "Dúo de manillas",
+    descripcion: "Dos manillas para llevar juntas o compartir con tu mejor amiga.",
+    precio: 24000,
+    precioNormal: null,
+    imagen: null,
+    venceEn: null,
+    piezas: piezasDeCombo("M-013", "M-012"),
+    ejemplo: true,
+  },
+  {
+    id: "promo-envio",
+    tipo: "PROMO",
+    titulo: "Envío gratis en Barranquilla",
+    descripcion: "Por compras desde $60.000 te llevamos el pedido sin costo. Escríbenos para coordinar.",
+    precio: null,
+    precioNormal: null,
+    imagen: null,
+    venceEn: "2026-12-31",
+    piezas: [],
+    ejemplo: true,
+  },
+];
+
+export const promocionesEjemplo: Promocion[] = promocionesCrudas.map((p) => ({
+  ...p,
+  precioNormal: p.piezas.length ? p.piezas.reduce((s, x) => s + x.precio, 0) : null,
+}));
+
+export const publicacionesEjemplo: Publicacion[] = [
+  {
+    slug: "como-cuidar-tus-piezas",
+    titulo: "Cómo cuidar tus piezas para que duren",
+    resumen: "Tres hábitos sencillos para que tus anillos, collares y aretes brillen como el primer día.",
+    contenido:
+      "Cada pieza de Auralight es única, así que vale la pena cuidarla.\n\nGuárdala sola, en una bolsita o en su caja, para que no se raye con otras. Quítatela antes de bañarte, ir a la piscina o hacer ejercicio. Y aplícate el perfume y la crema antes de ponértela, no después.\n\nSi se opaca, límpiala con un paño suave y seco. ¿Tienes dudas con una pieza en particular? Escríbenos por WhatsApp.",
+    imagen: null,
+    publicadaEn: "2026-11-28T15:00:00.000Z",
+    ejemplo: true,
+  },
+  {
+    slug: "regalos-de-navidad",
+    titulo: "Ideas de regalo para esta Navidad",
+    resumen: "Combos listos para regalar y piezas que no va a tener nadie más.",
+    contenido:
+      "Este diciembre armamos combos de collar y aretes, y dúos de manillas para compartir. Los encuentras en la sección de promos.\n\nComo cada pieza existe una sola vez, tu regalo va a ser de verdad único. Si te gusta algo, pídelo pronto: cuando se vende, no vuelve.",
+    imagen: null,
+    publicadaEn: "2026-12-01T15:00:00.000Z",
+    ejemplo: true,
+  },
+];

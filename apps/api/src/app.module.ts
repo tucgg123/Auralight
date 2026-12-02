@@ -11,6 +11,8 @@ import { EstadisticasModule } from "./modules/estadisticas/estadisticas.module";
 import { FeriasModule } from "./modules/ferias/ferias.module";
 import { IaModule } from "./modules/ia/ia.module";
 import { ImagenesModule } from "./modules/imagenes/imagenes.module";
+import { PromocionesModule } from "./modules/promociones/promociones.module";
+import { PublicacionesModule } from "./modules/publicaciones/publicaciones.module";
 import { ProductosModule } from "./modules/productos/productos.module";
 import { ReservasModule } from "./modules/reservas/reservas.module";
 import { SaludController } from "./modules/salud/salud.controller";
@@ -37,6 +39,8 @@ import { PrismaModule } from "./prisma/prisma.module";
     ReservasModule,
     NovedadesModule,
     AvisosModule,
+    PromocionesModule,
+    PublicacionesModule,
   ],
   controllers: [SaludController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
