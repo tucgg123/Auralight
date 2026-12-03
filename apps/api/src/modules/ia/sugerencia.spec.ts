@@ -1,4 +1,4 @@
-import { construirPrompt, esquemaRespuesta, limpiarSugerencia } from "./sugerencia";
+import { construirPrompt, esquemaRespuesta, explicarErrorGemini, limpiarSugerencia } from "./sugerencia";
 
 const categorias = [
   { slug: "anillos", nombre: "Anillos" },
@@ -8,7 +8,10 @@ const categorias = [
 describe("sugerencia con IA", () => {
   it("el prompt y el esquema solo ofrecen las categorías que existen", () => {
     expect(construirPrompt(categorias, ["Plata 925"])).toContain("anillos (Anillos)");
-    expect(esquemaRespuesta(categorias).properties.categoria.enum).toEqual(["anillos", "collares", ""]);
+    expect(esquemaRespuesta(categorias).properties.categoria.enum).toEqual(["anillos", "collares"]);
+    // Un enum con "" hace que Gemini rechace toda la petición.
+    expect(esquemaRespuesta(categorias).properties.categoria.enum).not.toContain("");
+    expect(esquemaRespuesta([]).properties.categoria).not.toHaveProperty("enum");
   });
 
   it("deja pasar una respuesta correcta", () => {
@@ -35,5 +38,12 @@ describe("sugerencia con IA", () => {
 
   it("no se cae con basura", () => {
     expect(limpiarSugerencia(null, categorias).publico).toBe("UNISEX");
+  });
+
+  it("explica los errores de configuración de Gemini en palabras simples", () => {
+    expect(explicarErrorGemini(400, '{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}', "m")).toMatch(/GEMINI_API_KEY/);
+    expect(explicarErrorGemini(403, "PERMISSION_DENIED", "m")).toMatch(/clave/);
+    expect(explicarErrorGemini(404, "not found", "gemini-viejo")).toMatch(/gemini-viejo/);
+    expect(explicarErrorGemini(400, "Invalid JSON payload", "m")).toBeNull();
   });
 });
