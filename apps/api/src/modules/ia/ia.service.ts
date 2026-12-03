@@ -9,7 +9,7 @@ import {
 import { ENTORNO, type Entorno } from "../../config/entorno";
 import { PrismaService } from "../../prisma/prisma.service";
 import { CloudinaryService } from "../imagenes/cloudinary.service";
-import { construirPrompt, esquemaRespuesta, limpiarSugerencia, type Sugerencia } from "./sugerencia";
+import { construirPrompt, esquemaRespuesta, explicarErrorGemini, limpiarSugerencia, type Sugerencia } from "./sugerencia";
 
 const MATERIALES = [
   "Acero inoxidable",
@@ -54,44 +54,64 @@ export class IaService {
     const categorias = await this.prisma.categoria.findMany({ select: { slug: true, nombre: true }, orderBy: { orden: "asc" } });
     const foto = await this.descargar(url);
 
-    let res: Response;
-    try {
-      res = await fetch(`${URL_GEMINI}/${gemini.modelo}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": gemini.apiKey },
-        signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ inlineData: { mimeType: "image/jpeg", data: foto } }, { text: construirPrompt(categorias, MATERIALES) }],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: esquemaRespuesta(categorias),
-            temperature: 0.6,
-          },
-        }),
-      });
-    } catch (e) {
-      this.logger.warn(`Gemini no respondió: ${(e as Error).message}`);
-      throw new BadGatewayException("La IA tardó demasiado. Intenta otra vez.");
+    const peticion = (conEsquema: boolean) => ({
+      contents: [
+        {
+          role: "user",
+          parts: [{ inlineData: { mimeType: "image/jpeg", data: foto } }, { text: construirPrompt(categorias, MATERIALES) }],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        ...(conEsquema ? { responseSchema: esquemaRespuesta(categorias) } : {}),
+        temperature: 0.6,
+      },
+    });
+
+    let res = await this.llamar(gemini, peticion(true));
+    // Gemini a veces responde 500/503 («modelo saturado»): un segundo intento suele bastar.
+    if (res.status >= 500) {
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await this.llamar(gemini, peticion(true));
+    }
+    let error = res.ok ? "" : await res.text();
+    if (!res.ok && res.status === 400 && !explicarErrorGemini(res.status, error, gemini.modelo)) {
+      // Si Google rechaza el esquema, se pide sin él: el prompt ya describe el formato y la respuesta se limpia igual.
+      this.logger.warn(`Gemini rechazó la petición con esquema: ${error.slice(0, 300)}`);
+      res = await this.llamar(gemini, peticion(false));
+      error = res.ok ? "" : await res.text();
     }
 
     if (res.status === 429) throw new BadGatewayException("Se alcanzó el límite gratis de la IA por ahora. Intenta en un minuto.");
     if (!res.ok) {
-      this.logger.warn(`Gemini respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      throw new BadGatewayException("La IA no pudo analizar la foto. Llena los datos a mano o intenta otra vez.");
+      this.logger.warn(`Gemini respondió ${res.status}: ${error.slice(0, 500)}`);
+      const explicacion = explicarErrorGemini(res.status, error, gemini.modelo);
+      throw explicacion
+        ? new ServiceUnavailableException(explicacion)
+        : new BadGatewayException("La IA no pudo analizar la foto. Llena los datos a mano o intenta otra vez.");
     }
 
     const cuerpo = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const texto = cuerpo.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     try {
-      return limpiarSugerencia(JSON.parse(texto), categorias);
+      return limpiarSugerencia(JSON.parse(texto.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")), categorias);
     } catch {
       this.logger.warn(`Gemini devolvió algo que no es JSON: ${texto.slice(0, 200)}`);
       throw new BadGatewayException("La IA respondió algo raro. Intenta otra vez.");
+    }
+  }
+
+  private async llamar(gemini: { apiKey: string; modelo: string }, cuerpo: unknown): Promise<Response> {
+    try {
+      return await fetch(`${URL_GEMINI}/${gemini.modelo}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": gemini.apiKey },
+        signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+        body: JSON.stringify(cuerpo),
+      });
+    } catch (e) {
+      this.logger.warn(`Gemini no respondió: ${(e as Error).message}`);
+      throw new BadGatewayException("La IA tardó demasiado. Intenta otra vez.");
     }
   }
 

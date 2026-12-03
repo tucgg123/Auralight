@@ -34,7 +34,7 @@ export function construirPrompt(categorias: CategoriaParaIa[], materiales: strin
     `- nombre: corto y evocador, máximo 6 palabras, empieza por el tipo de pieza (ej.: "Anillo Serpiente Esmeralda"). Máx. ${LIMITES.nombre} caracteres.`,
     "- publico: HOMBRE, MUJER o UNISEX según el estilo; si dudas, UNISEX.",
     "- descripcion: 2 o 3 frases cálidas y concretas (forma, color, piedras, estilo, cómo combinarla). Sin precios, sin emojis, sin inventar medidas.",
-    "- Si la foto no muestra una joya o accesorio, devuelve categoria vacía y explícalo en la descripción.",
+    "- Si la foto no muestra una joya o accesorio, devuelve categoria null y explícalo en la descripción.",
   ].join("\n");
 }
 
@@ -44,7 +44,12 @@ export function esquemaRespuesta(categorias: CategoriaParaIa[]) {
     type: "OBJECT",
     properties: {
       nombre: { type: "STRING" },
-      categoria: { type: "STRING", enum: [...categorias.map((c) => c.slug), ""] },
+      // Gemini rechaza (error 400) un enum con un texto vacío: «sin categoría» va como null.
+      categoria: {
+        type: "STRING",
+        nullable: true,
+        ...(categorias.length ? { enum: categorias.map((c) => c.slug) } : {}),
+      },
       material: { type: "STRING" },
       publico: { type: "STRING", enum: PUBLICOS },
       descripcion: { type: "STRING" },
@@ -61,6 +66,21 @@ const recortar = (v: unknown, max: number) =>
  * Gemini casi siempre respeta el esquema, pero la respuesta llega a un formulario:
  * se valida todo igual (categoría que exista, textos con límite, público válido).
  */
+/**
+ * Traduce un error de Gemini a algo que el administrador entienda y sepa arreglar.
+ * Devuelve null cuando no es un problema de configuración (se puede reintentar).
+ */
+export function explicarErrorGemini(status: number, cuerpo: string, modelo: string): string | null {
+  if (/API_KEY_INVALID|API key not valid|API_KEY_EXPIRED|expired/i.test(cuerpo))
+    return "La clave de Gemini (GEMINI_API_KEY) no es válida o venció. Crea una nueva en aistudio.google.com/apikey y cámbiala en Render.";
+  if (status === 403 || /PERMISSION_DENIED|SERVICE_DISABLED|leaked/i.test(cuerpo))
+    return "Google no deja usar esa clave de Gemini (bloqueada o sin permiso). Crea una nueva en aistudio.google.com/apikey y cámbiala en Render.";
+  if (status === 404) return `El modelo de IA «${modelo}» ya no existe. Borra GEMINI_MODEL en Render para usar el de por defecto.`;
+  if (/FAILED_PRECONDITION|location is not supported|User location/i.test(cuerpo))
+    return "Google no ofrece la IA gratis desde el país donde corre la API. Revisa la región del servicio en Render.";
+  return null;
+}
+
 export function limpiarSugerencia(crudo: unknown, categorias: CategoriaParaIa[]): Sugerencia {
   const r = (crudo && typeof crudo === "object" ? crudo : {}) as Record<string, unknown>;
   const slug = typeof r.categoria === "string" ? r.categoria.trim().toLowerCase() : "";
