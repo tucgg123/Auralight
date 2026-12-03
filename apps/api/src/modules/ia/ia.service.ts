@@ -26,6 +26,17 @@ const LADO_FOTO = 768;
 const TIEMPO_MAXIMO_MS = 25_000;
 const URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
 
+/** Saca el motivo corto que da Google («INVALID_ARGUMENT: …») para mostrarlo en el panel y poder diagnosticar. */
+function detalleGemini(cuerpo: string) {
+  try {
+    const e = (JSON.parse(cuerpo) as { error?: { status?: string; message?: string } }).error;
+    const texto = [e?.status, e?.message].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 160);
+    return texto ? `: ${texto}` : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Pide a Gemini una sugerencia de nombre, categoría, material, público y descripción
  * a partir de una foto ya subida. Solo rellena el formulario: el administrador revisa antes de guardar.
@@ -88,7 +99,9 @@ export class IaService {
       const explicacion = explicarErrorGemini(res.status, error, gemini.modelo);
       throw explicacion
         ? new ServiceUnavailableException(explicacion)
-        : new BadGatewayException("La IA no pudo analizar la foto. Llena los datos a mano o intenta otra vez.");
+        : new BadGatewayException(
+            `La IA no pudo analizar la foto (Google respondió ${res.status}${detalleGemini(error)}). Llena los datos a mano o intenta otra vez.`,
+          );
     }
 
     const cuerpo = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
