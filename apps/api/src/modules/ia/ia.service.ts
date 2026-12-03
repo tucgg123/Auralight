@@ -23,7 +23,9 @@ const MATERIALES = [
 ];
 /** La foto se pide reducida a Cloudinary: Gemini no necesita más y responde más rápido. */
 const LADO_FOTO = 768;
-const TIEMPO_MAXIMO_MS = 25_000;
+const TIEMPO_MAXIMO_MS = 20_000;
+/** Modelos de respaldo (alias que Google mantiene apuntando a versiones vigentes) si el principal falla. */
+const MODELOS_RESPALDO = ["gemini-flash-lite-latest", "gemini-2.5-flash"];
 const URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
 
 /** Saca el motivo corto que da Google («INVALID_ARGUMENT: …») para mostrarlo en el panel y poder diagnosticar. */
@@ -79,29 +81,47 @@ export class IaService {
       },
     });
 
-    let res = await this.llamar(gemini, peticion(true));
-    // Gemini a veces responde 500/503 («modelo saturado»): un segundo intento suele bastar.
-    if (res.status >= 500) {
-      await new Promise((r) => setTimeout(r, 1500));
-      res = await this.llamar(gemini, peticion(true));
-    }
-    let error = res.ok ? "" : await res.text();
-    if (!res.ok && res.status === 400 && !explicarErrorGemini(res.status, error, gemini.modelo)) {
-      // Si Google rechaza el esquema, se pide sin él: el prompt ya describe el formato y la respuesta se limpia igual.
-      this.logger.warn(`Gemini rechazó la petición con esquema: ${error.slice(0, 300)}`);
-      res = await this.llamar(gemini, peticion(false));
-      error = res.ok ? "" : await res.text();
+    // Si el modelo elegido está saturado (503), sin cupo (429) o ya no existe (404), se prueba con otro.
+    const modelos = [...new Set([gemini.modelo, ...MODELOS_RESPALDO])];
+    let conEsquema = true;
+    let ultimo: { status: number; error: string } = { status: 0, error: "" };
+    let res: Response | null = null;
+
+    for (const modelo of modelos) {
+      for (let intento = 0; intento < 2; intento++) {
+        const r = await this.llamar(gemini.apiKey, modelo, peticion(conEsquema));
+        if (!r) break; // tardó demasiado: siguiente modelo
+        if (r.ok) {
+          res = r;
+          break;
+        }
+        const error = await r.text();
+        ultimo = { status: r.status, error };
+        this.logger.warn(`Gemini (${modelo}) respondió ${r.status}: ${error.slice(0, 300)}`);
+        const explicacion = explicarErrorGemini(r.status, error, modelo);
+        if (explicacion && r.status !== 404) throw new ServiceUnavailableException(explicacion);
+        if (r.status === 400 && !explicacion && conEsquema) {
+          // Si Google rechaza el esquema, se pide sin él: el prompt ya describe el formato y la respuesta se limpia igual.
+          conEsquema = false;
+          continue;
+        }
+        if (r.status >= 500 && intento === 0) {
+          await new Promise((ok) => setTimeout(ok, 1500));
+          continue;
+        }
+        break;
+      }
+      if (res) break;
     }
 
-    if (res.status === 429) throw new BadGatewayException("Se alcanzó el límite gratis de la IA por ahora. Intenta en un minuto.");
-    if (!res.ok) {
-      this.logger.warn(`Gemini respondió ${res.status}: ${error.slice(0, 500)}`);
-      const explicacion = explicarErrorGemini(res.status, error, gemini.modelo);
-      throw explicacion
-        ? new ServiceUnavailableException(explicacion)
-        : new BadGatewayException(
-            `La IA no pudo analizar la foto (Google respondió ${res.status}${detalleGemini(error)}). Llena los datos a mano o intenta otra vez.`,
-          );
+    if (!res) {
+      if (ultimo.status === 429) throw new BadGatewayException("Se alcanzó el límite gratis de la IA por ahora. Intenta en un minuto.");
+      if (ultimo.status >= 500)
+        throw new BadGatewayException("La IA de Google está saturada en este momento. Intenta en unos minutos o llena los datos a mano.");
+      if (ultimo.status === 0) throw new BadGatewayException("La IA tardó demasiado. Intenta otra vez.");
+      throw new BadGatewayException(
+        `La IA no pudo analizar la foto (Google respondió ${ultimo.status}${detalleGemini(ultimo.error)}). Llena los datos a mano o intenta otra vez.`,
+      );
     }
 
     const cuerpo = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
@@ -114,17 +134,18 @@ export class IaService {
     }
   }
 
-  private async llamar(gemini: { apiKey: string; modelo: string }, cuerpo: unknown): Promise<Response> {
+  /** Devuelve null si Gemini no respondió a tiempo. */
+  private async llamar(apiKey: string, modelo: string, cuerpo: unknown): Promise<Response | null> {
     try {
-      return await fetch(`${URL_GEMINI}/${gemini.modelo}:generateContent`, {
+      return await fetch(`${URL_GEMINI}/${modelo}:generateContent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": gemini.apiKey },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
         body: JSON.stringify(cuerpo),
       });
     } catch (e) {
-      this.logger.warn(`Gemini no respondió: ${(e as Error).message}`);
-      throw new BadGatewayException("La IA tardó demasiado. Intenta otra vez.");
+      this.logger.warn(`Gemini (${modelo}) no respondió: ${(e as Error).message}`);
+      return null;
     }
   }
 
